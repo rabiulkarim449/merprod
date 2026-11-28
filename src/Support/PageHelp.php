@@ -770,7 +770,7 @@ class PageHelp
         return [
             'ops-reports' => [
                 'title' => 'Operations Reports',
-                'what' => 'Factory-র ৮টা রিপোর্ট, client-এর Excel template-এর হুবহু কলাম আর KPI সহ: Shipment Readiness, Pre-Production Readiness, Material Shortage, Daily Cutting, Daily Quality DHU & RFT, Daily Finishing & Packing, Daily Line CM & Profit, Order Closing। যে ডেটা সিস্টেমে আছে নিজে আসে, যা নেই রিপোর্টেই লিখে রাখা যায়, আর হিসাব সব নিজে হয়।',
+                'what' => 'Factory-র রিপোর্টগুলো, client-এর Excel template-এর হুবহু কলাম আর KPI সহ: Shipment Readiness, Pre-Production Readiness, Material Shortage, Daily Cutting, Sewing Production Follow-up, Daily Quality DHU & RFT, Daily Finishing & Packing, Daily Line CM & Profit, Order Closing। যে ডেটা সিস্টেমে আছে নিজে আসে, যা নেই রিপোর্টেই লিখে রাখা যায়, আর হিসাব সব নিজে হয়।',
                 'steps' => [
                     'একটা রিপোর্ট খুলুন — প্রতিটার উপরে এরকম "এই পাতা কী কাজে" box-এ সেই রিপোর্টের প্রতিটা column কোথা থেকে আসে আর কী হিসাব, লেখা আছে।',
                     'হলুদ ঘরে লিখতে অনুমতি লাগে: Role Setup → <strong>Reports → Edit (report inputs)</strong> বা <strong>All</strong>। শুধু View থাকলে রিপোর্ট দেখা আর print করা যায়।',
@@ -907,6 +907,36 @@ class PageHelp
                 ],
                 'DEMO-PO-02: plan 200, কাটা 150, reject 3, recut 3 → net 150, balance 250, achievement 75%; 180 m ÷ 150 = 1.2 vs standard 1.15 → +4.35%।',
                 'Cutting · Cutting QC', 'Sewing'),
+
+            'ops-reports.sewing-follow-up' => $ops('Sewing Production Follow-up Report',
+                'Client-এর "Sewing Production Follow Up" sheet-এর হুবহু: দিন অনুযায়ী প্রতিটা line × PO-র plan বনাম production — Achievement, Efficiency, DHU, RFT, WIP — আর <strong>Traffic Light</strong> (GREEN / AMBER / RED)। লাল-হলুদ line-এর loss reason, action, কে দায়িত্বে, কবের মধ্যে — follow-up এখানেই লেখা হয়।',
+                ['Plan-এর ঘর (SMV, Operators, Helpers, Working Minutes, Hourly / Daily Target) ধূসর লেখায় সিস্টেমের মান দেখায় — ভুল হলে বা না থাকলে লিখে দিন।', 'Lost Minutes, Main Loss Reason, Corrective Action, Responsible, Deadline, Follow-up Status, Remarks লিখুন।'],
+                [
+                    $sys => [
+                        'Line / Buyer / Style / PO / Product' => 'সেদিন যে line-এ যে PO-র sewing plan বা entry আছে (বা আগের WIP পড়ে আছে)।',
+                        'SMV / Operators / Helpers / Working Minutes / Hourly Target' => 'Production → Sewing-এ hourly output দেওয়ার সময় যে plan save হয় (Working Minutes = Working Hours × 60)। সেদিনের plan না থাকলে style-এর <strong>Bulletin</strong> থেকে। লিখে বদলানো যায়।',
+                        'Daily Target' => 'Hourly Target × Working Hours। লিখে বদলানো যায়।',
+                        'Sewing Input' => 'Production → Sewing-এর Line Input।',
+                        'Gross Output' => 'Hourly entry-তে line থেকে বের হওয়া সব pcs (Pass + Alteration + Reject)।',
+                        'Good Output' => 'ভালো pcs (QC-তে বাদ পড়া কেটে, rework-এ ঠিক হওয়া যোগ করে) — অন্য সব রিপোর্টের মতোই।',
+                        'QC Checked / Defective Pcs / Total Defects / Reject Qty' => 'End-line আর Sewing QC-তে check হওয়া pcs, তার Alteration + Reject, defect detail row-এর যোগফল, আর Reject।',
+                        'Opening WIP' => 'আগের দিন পর্যন্ত line-এ ঢোকা মোট input − line থেকে বের হওয়া মোট (Gross)। অর্থাৎ আগের দিনের Closing WIP।',
+                    ],
+                    $typed => [
+                        'Lost Minutes' => 'সেদিন line-এর নষ্ট হওয়া মিনিট (৩০-এর বেশি হলে AMBER)।',
+                        'Main Loss Reason / Corrective Action / Responsible / Deadline / Follow-up Status / Remarks' => 'কেন, কী ব্যবস্থা, কে, কবের মধ্যে, Open / In Progress / Completed।',
+                    ],
+                    $calc => [
+                        'Closing WIP' => 'Opening WIP + Sewing Input − Gross Output।',
+                        'Achievement %' => 'Good Output ÷ Daily Target × 100।',
+                        'Efficiency %' => 'Earned Minutes ÷ Available Minutes × 100।',
+                        'DHU % / RFT %' => 'Total Defects ÷ QC Checked; (QC Checked − Defective) ÷ QC Checked।',
+                        'Earned / Available Minutes' => 'Good Output × SMV; Operators × Working Minutes (Helpers ধরা হয় না — sheet-এর মতো)।',
+                        'Traffic Light' => '<strong>RED</strong>: DHU > 8%, RFT < 90%, বা Reject > Good-এর 0.5%। <strong>AMBER</strong>: Achievement < 90%, Efficiency < 50%, DHU > 5%, RFT < 95%, বা Lost Minutes > 30। বাকি <strong>GREEN</strong>। চারটা % না থাকলে PENDING।',
+                    ],
+                ],
+                'Line 1: SMV 18, 35 operator, 600 মিনিট, target 1,000; good 950 → Achievement 95%, Efficiency 950×18 ÷ 21,000 = 81.4%; DHU 4.5%, RFT 96% → GREEN।',
+                'Sewing plan / Bulletin · Sewing entry', 'Follow-up action'),
 
             'ops-reports.quality-dhu-rft' => $ops('Daily Quality DHU & RFT Report',
                 'Line, PO আর inspection point অনুযায়ী মান: কতগুলো check, কতগুলো খুঁত, DHU আর RFT। Inspection point: Sewing End-line (hourly output), প্রতিটা step-এর QC, আর Buyer QC। (Rework entry মেরামতের হিসাব, inspection না — তাই এখানে নেই।)',
