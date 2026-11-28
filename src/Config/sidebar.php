@@ -123,6 +123,7 @@ return [
                         ['title' => 'Material Shortage', 'icon' => 'fa-solid fa-triangle-exclamation', 'icon_color' => 'text-primary', 'permission' => 'msfl_report', 'route' => "$base/ops-reports/material-shortage"],
                         ['title' => 'Material Requirement Plan (MRP)', 'icon' => 'fa-solid fa-boxes-packing', 'icon_color' => 'text-primary', 'permission' => 'msfl_report', 'route' => "$base/ops-reports/mrp"],
                         ['title' => 'Daily Cutting Production', 'icon' => 'fa-solid fa-scissors', 'icon_color' => 'text-primary', 'permission' => 'msfl_report', 'route' => "$base/ops-reports/cutting-daily"],
+                        ['title' => 'Sewing Production Follow-up', 'icon' => 'fa-solid fa-traffic-light', 'icon_color' => 'text-primary', 'permission' => 'msfl_report', 'route' => "$base/ops-reports/sewing-follow-up"],
                         ['title' => 'Daily Quality DHU & RFT', 'icon' => 'fa-solid fa-magnifying-glass-chart', 'icon_color' => 'text-primary', 'permission' => 'msfl_report', 'route' => "$base/ops-reports/quality-dhu-rft"],
                         ['title' => 'Daily Finishing & Packing', 'icon' => 'fa-solid fa-box', 'icon_color' => 'text-primary', 'permission' => 'msfl_report', 'route' => "$base/ops-reports/finishing-packing"],
                         ['title' => 'Daily Line CM & Profit', 'icon' => 'fa-solid fa-sack-dollar', 'icon_color' => 'text-primary', 'permission' => 'msfl_report', 'route' => "$base/ops-reports/cm-profit"],

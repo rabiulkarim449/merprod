@@ -11,6 +11,7 @@ class OpsReports
         'material-shortage' => MaterialShortage::class,
         'mrp' => MaterialRequirementPlan::class,
         'cutting-daily' => CuttingDaily::class,
+        'sewing-follow-up' => SewingFollowUp::class,
         'quality-dhu-rft' => QualityDhuRft::class,
         'finishing-packing' => FinishingPacking::class,
         'cm-profit' => CmProfit::class,

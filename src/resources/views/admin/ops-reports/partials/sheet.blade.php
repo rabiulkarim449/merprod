@@ -11,10 +11,10 @@
     $companyLogo = report_logo_url();
     $statusClass = function ($v) {
         return match ((string) $v) {
-            'Critical', 'Blocked', 'Loss', 'Failed', 'Fail', 'Open' => 'st-red',
-            'High', 'At Risk', 'Below Target', 'On Hold', 'Short Shipped', 'Excess Shipped', 'Short' => 'st-orange',
-            'Medium', 'In Progress', 'Pending', 'Re-inspection', 'On Order', 'Partly Passed' => 'st-yellow',
-            'Ready', 'OK', 'Closed', 'Approved', 'On Target', 'Released', 'Low', 'Pass', 'Passed', 'Cleared', 'In-house' => 'st-green',
+            'Critical', 'Blocked', 'Loss', 'RED', 'Failed', 'Fail', 'Open' => 'st-red',
+            'High', 'At Risk', 'Below Target', 'AMBER', 'On Hold', 'Short Shipped', 'Excess Shipped', 'Short' => 'st-orange',
+            'Medium', 'In Progress', 'Pending', 'PENDING', 'Re-inspection', 'On Order', 'Partly Passed' => 'st-yellow',
+            'Ready', 'OK', 'Closed', 'GREEN', 'Completed', 'Approved', 'On Target', 'Released', 'Low', 'Pass', 'Passed', 'Cleared', 'In-house' => 'st-green',
             default => '',
         };
     };
