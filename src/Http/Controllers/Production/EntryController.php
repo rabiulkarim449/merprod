@@ -66,6 +66,10 @@ class EntryController extends Controller
             'selectedPo' => $request->integer('order_po_id') ?: null,
             'partWise' => in_array($stage, ProductionFlow::PART_STAGES, true),
             'poParts' => ProductionFlow::poParts($pos->pluck('id')),
+            // Embroidery form: po => extra cutting % of its cuttings (one value, or several when cuttings differ).
+            'poExtraPct' => \ME\MerchandisingSfl\Models\Production\Cutting::query()->whereIn('order_po_id', $pos->pluck('id'))->whereNotNull('extra_cut_percent')
+                ->get(['order_po_id', 'extra_cut_percent'])->groupBy('order_po_id')
+                ->map(fn ($c) => $c->pluck('extra_cut_percent')->map(fn ($p) => (float) $p)->unique()->sort()->values()),
             'garmentParts' => Lookups::garmentParts(),
         ]);
     }

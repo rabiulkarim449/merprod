@@ -406,7 +406,8 @@ class ProductionFlow
 
         return $po->sizes->mapWithKeys(function ($s) use ($po, $stage, $partWise) {
             $summary = $this->summary($po, null, $s->size_id);
-            $row = $summary[$stage] + ['ready' => $this->ready($po, $stage, $summary)];
+            // cut = the size's total cut (order + extra cutting %), shown next to the order qty on the form.
+            $row = $summary[$stage] + ['ready' => $this->ready($po, $stage, $summary), 'cut' => (int) ($summary['cutting']['input'] ?? 0)];
             if ($partWise) {
                 $row['newPart'] = $this->partRow($summary, $stage, '');
             }

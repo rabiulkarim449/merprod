@@ -66,7 +66,7 @@
                         : ['input_qty' => 'Input', 'pass_qty' => 'Output']));
                 @endphp
                 <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap">
-                    <h6 class="mb-0">Sizes <small class="text-muted" id="sizeHint">— pick a style · color above; every size of the PO shows here</small></h6>
+                    <h6 class="mb-0">Sizes <small class="text-muted" id="sizeHint">— pick a style · color above; every size of the PO shows here @if($partWise)· Cut = order + extra cutting %; Can take in = cut − that part already sent / sewn (pick a part).@endif</small></h6>
                     <button type="button" class="btn btn-sm ui-act ui-act-auto" id="fillAll" title="Put the most each size can take"><i class="fa-solid fa-wand-magic-sparkles"></i> Fill all</button>
                 </div>
                 @if($errors->has('sizes') || collect($errors->keys())->contains(fn ($k) => str_starts_with($k, 'sizes.')))
@@ -74,10 +74,10 @@
                 @endif
                 <div class="table-responsive">
                     <table class="table table-bordered table-sm align-middle mb-2">
-                        <thead><tr><th style="width:70px">Size</th><th class="text-right">Order</th><th class="text-right" id="availHead">Can take in</th><th class="text-right">In {{ strtolower($label) }} now</th><th class="text-right">So far (in / out)</th>
+                        <thead><tr><th style="width:70px">Size</th><th class="text-right">Order</th>@if($partWise)<th class="text-right">Cut <small class="text-muted text-lowercase" id="cutHead">(order + extra %)</small></th>@endif<th class="text-right" id="availHead">Can take in</th><th class="text-right">In {{ strtolower($label) }} now</th><th class="text-right">So far (in / out)</th>
                             @foreach($cols as $f => $l)<th style="width:120px">{{ $l }}</th>@endforeach</tr></thead>
-                        <tbody id="sizeRowsBody"><tr><td colspan="{{ 5 + count($cols) }}" class="text-center text-muted">Pick a style · color.</td></tr></tbody>
-                        <tfoot><tr class="font-weight-bold"><td colspan="5" class="text-right">Total</td>@foreach($cols as $f => $l)<td data-col-total="{{ $f }}">0</td>@endforeach</tr></tfoot>
+                        <tbody id="sizeRowsBody"><tr><td colspan="{{ 5 + ($partWise ? 1 : 0) + count($cols) }}" class="text-center text-muted">Pick a style · color.</td></tr></tbody>
+                        <tfoot><tr class="font-weight-bold"><td>Total</td><td class="text-right" id="totOrder"></td>@if($partWise)<td class="text-right" id="totCut"></td>@endif<td class="text-right" id="totAvail"></td><td colspan="2"></td>@foreach($cols as $f => $l)<td data-col-total="{{ $f }}">0</td>@endforeach</tr></tfoot>
                     </table>
                 </div>
                 <div class="row">
@@ -131,6 +131,10 @@
     const cols = @json(array_keys($cols));
     const mode = @json($mode);
     const isQc = @json($isQc);
+    // Embroidery: a Cut column (order + extra cutting %) — "Can take in" comes from it, not from the order.
+    const showCut = @json($partWise);
+    const baseCols = 5 + (showCut ? 1 : 0);
+    const poExtraPct = @json($poExtraPct ?? []);
     const oldSizes = @json(old('sizes', []));
     const partInput = document.getElementById('partInput');
     const poSelect = document.getElementById('poSelect');
@@ -162,16 +166,22 @@
         }
         body.innerHTML = '';
         if (! ids.length) {
-            body.innerHTML = '<tr><td colspan="' + (5 + cols.length) + '" class="text-center text-muted">Pick a style · color.</td></tr>';
+            body.innerHTML = '<tr><td colspan="' + (baseCols + cols.length) + '" class="text-center text-muted">Pick a style · color.</td></tr>';
+            ['totOrder', 'totCut', 'totAvail'].forEach(k => { const el = document.getElementById(k); if (el) el.textContent = ''; });
             return totals();
         }
+        let totOrder = 0, totCut = 0, totAvail = 0;
         ids.forEach(function (id) {
             const b = bal(id);
+            const ordered = +((poOrdered[poSelect.value] || {})[id] || 0);
+            const cut = +(((balances[poSelect.value] || {})[id] || {}).cut || 0);
+            totOrder += ordered; totCut += cut; totAvail += b ? +b.available : 0;
             const tr = document.createElement('tr');
             tr.dataset.size = id;
             let html = '<td><strong>' + (sizeNames[id] || id) + '</strong></td>'
-                + '<td class="text-right">' + ((poOrdered[poSelect.value] || {})[id] || 0) + '</td>'
-                + '<td class="text-right font-weight-bold">' + (b ? b.available : (partInput ? '<span class="text-muted">pick part</span>' : 0)) + '</td>'
+                + '<td class="text-right">' + ordered + '</td>'
+                + (showCut ? '<td class="text-right">' + cut + (cut > ordered ? ' <small class="text-success">+' + (cut - ordered) + '</small>' : '') + '</td>' : '')
+                + '<td class="text-right font-weight-bold">' + (b ? b.available : (partInput ? '<span class="text-warning">pick part ↑</span>' : 0)) + '</td>'
                 + '<td class="text-right">' + (b ? b.wip : '') + '</td>'
                 + '<td class="text-right small text-muted">' + (b ? b.input + ' / ' + b.pass + (b.reject ? ' · rej ' + b.reject : '') : '') + '</td>';
             cols.forEach(function (c) {
@@ -181,6 +191,12 @@
             tr.innerHTML = html;
             body.appendChild(tr);
         });
+        const setTot = (k, v) => { const el = document.getElementById(k); if (el) el.textContent = v; };
+        // Cut header: the extra % of this PO's cuttings (else the actual % cut above the order, for older cuttings).
+        const pcts = poExtraPct[poSelect.value] || [];
+        const actual = totOrder > 0 && totCut > totOrder ? Math.round((totCut - totOrder) / totOrder * 1000) / 10 : 0;
+        setTot('cutHead', pcts.length ? '(order + ' + pcts.map(p => +p + '%').join(' / ') + ' extra)' : (totCut ? '(order + ' + actual + '% extra)' : '(order + extra %)'));
+        setTot('totOrder', totOrder); setTot('totCut', totCut > totOrder ? totCut + ' (+' + (totCut - totOrder) + ')' : totCut); setTot('totAvail', partInput && ! partInput.value ? '' : totAvail);
         totals();
         refreshDefectSizes();
     }
