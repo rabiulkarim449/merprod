@@ -167,7 +167,7 @@ Route::middleware($route['middleware'] ?? ['web', 'auth'])
             Route::get('status/{po}', [StatusController::class, 'show'])->name('status.show')->middleware(HideBuyers::class);
 
             Route::resource('requisitions', FabricRequisitionController::class)->only(['index', 'create', 'store', 'show']);
-            Route::resource('cuttings', CuttingController::class)->only(['index', 'create', 'store', 'show', 'destroy']);
+            Route::resource('cuttings', CuttingController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
 
             // Final Packing List (buyer PO, after floor packing → buyer approval)
             Route::resource('final-packing-lists', \ME\MerchandisingSfl\Http\Controllers\Production\FinalPackingListController::class);

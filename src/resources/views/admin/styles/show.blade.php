@@ -114,8 +114,8 @@
                                 <tr>
                                     <td><a href="{{ route('msfl.cost-sheets.show', $sheet) }}">{{ $sheet->cost_sheet_no }}</a></td>
                                     <td>{{ $sheet->costing_date->format('d M Y') }}</td>
-                                    <td>{{ number_format($sheet->offer_price, 4) }}</td>
-                                    <td>{{ $sheet->final_price !== null ? number_format($sheet->final_price, 4) : '-' }}</td>
+                                    <td>{{ \ME\MerchandisingSfl\Support\Num::price($sheet->offer_price) }}</td>
+                                    <td>{{ $sheet->final_price !== null ? \ME\MerchandisingSfl\Support\Num::price($sheet->final_price) : '-' }}</td>
                                     <td>@include('merchandising-sfl::admin.partials.status-badge', ['model' => $sheet])</td>
                                 </tr>
                             @empty

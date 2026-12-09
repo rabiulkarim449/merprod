@@ -57,7 +57,7 @@
                                 <td>{{ $lc->buyer_lc_no }}</td>
                                 <td>{{ $lc->buyer->name ?? '-' }}</td>
                                 <td class="text-nowrap">{{ $lc->lc_date->format('d M Y') }}</td>
-                                <td class="text-right text-nowrap">{{ $cur }} {{ number_format((float) $lc->lc_value, 2) }}</td>
+                                <td class="text-right text-nowrap">{{ $cur }} {{ \ME\MerchandisingSfl\Support\Num::price((float) $lc->lc_value, 2) }}</td>
                                 <td class="text-right">{{ number_format($f['shipped'], 2) }}</td>
                                 <td class="text-right font-weight-bold">{{ number_format($f['balance'], 2) }}</td>
                                 <td class="text-right">{{ $lc->pos_count }}</td>

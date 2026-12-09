@@ -23,9 +23,9 @@ class Cutting extends Model
 
     protected $table = 'msfl_prod_cuttings';
 
-    protected $fillable = ['cutting_no', 'order_po_id', 'cutting_date', 'table_no', 'lay_count', 'fabric_used', 'bundle_size', 'total_qty', 'remarks', 'created_by'];
+    protected $fillable = ['cutting_no', 'order_po_id', 'cutting_date', 'table_no', 'lay_count', 'fabric_used', 'bundle_size', 'extra_cut_percent', 'total_qty', 'remarks', 'created_by'];
 
-    protected $casts = ['cutting_date' => 'date', 'fabric_used' => 'decimal:2'];
+    protected $casts = ['cutting_date' => 'date', 'fabric_used' => 'decimal:2', 'extra_cut_percent' => 'decimal:2'];
 
     public function orderPo(): BelongsTo
     {

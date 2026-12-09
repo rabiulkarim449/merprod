@@ -11,7 +11,7 @@
     @include('merchandising-sfl::admin.partials.select', ['name' => 'factory_id', 'label' => 'Allocated Factory', 'options' => $factories->pluck('name', 'id'), 'value' => $inquiry->factory_id ?? null])
 
     @include('merchandising-sfl::admin.partials.input', ['name' => 'order_qty', 'label' => 'Order Qty (pcs)', 'type' => 'number', 'value' => $inquiry->order_qty ?? null, 'attrs' => 'data-inquiry-qty'])
-    @include('merchandising-sfl::admin.partials.input', ['name' => 'unit_price', 'label' => 'Unit Price', 'type' => 'number', 'value' => $inquiry->unit_price ?? null, 'attrs' => 'data-inquiry-price'])
+    @include('merchandising-sfl::admin.partials.input', ['name' => 'unit_price', 'label' => 'Unit Price', 'type' => 'number', 'value' => \ME\MerchandisingSfl\Support\Num::input($inquiry->unit_price ?? null), 'attrs' => 'data-inquiry-price'])
     <div class="col-md-3 mb-3">
         <label class="form-label">Total Value</label>
         <input type="text" class="form-control form-control-sm" data-inquiry-total readonly>
@@ -35,7 +35,7 @@
         const total = document.querySelector('[data-inquiry-total]');
         function recalc() {
             const value = (parseFloat(qty.value) || 0) * (parseFloat(price.value) || 0);
-            total.value = value ? value.toFixed(2) : '';
+            total.value = value ? String(Math.round(value * 100) / 100) : '';
         }
         qty.addEventListener('input', recalc);
         price.addEventListener('input', recalc);

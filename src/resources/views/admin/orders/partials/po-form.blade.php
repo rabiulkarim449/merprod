@@ -84,6 +84,8 @@
     const styleFill = @json($styleFill);
     const buyerSelect = () => document.querySelector('[name="buyer_id"]');
 
+    // Money: no decimals for a whole amount (495,000), else 2 (1,234.50).
+    const money = v => { const r = Math.round(v * 100) / 100; return r.toLocaleString(undefined, { minimumFractionDigits: Number.isInteger(r) ? 0 : 2, maximumFractionDigits: 2 }); };
     function recalc() {
         const sizeTotals = [];
         let qty = 0, value = 0;
@@ -97,13 +99,13 @@
             });
             const rowValue = rowQty * (parseFloat(row.querySelector('[data-po-price]').value) || 0);
             row.querySelector('[data-po-qty]').textContent = rowQty.toLocaleString();
-            row.querySelector('[data-po-value]').textContent = rowValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            row.querySelector('[data-po-value]').textContent = money(rowValue);
             qty += rowQty;
             value += rowValue;
         });
         document.querySelectorAll('[data-po-size-total]').forEach(el => el.textContent = (sizeTotals[el.dataset.poSizeTotal] || 0).toLocaleString());
         document.querySelector('[data-po-total-qty]').textContent = qty.toLocaleString();
-        document.querySelector('[data-po-total-value]').textContent = value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        document.querySelector('[data-po-total-value]').textContent = money(value);
     }
 
     // Only the order buyer's styles can be picked.

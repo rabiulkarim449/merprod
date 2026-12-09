@@ -11,6 +11,7 @@
     @include('merchandising-sfl::admin.partials.select', ['name' => 'currency_id', 'label' => 'Currency', 'options' => $currencies->pluck('code', 'id'), 'value' => $order->currency_id])
 
     @include('merchandising-sfl::admin.partials.select', ['name' => 'delivery_term', 'label' => 'Delivery Term', 'options' => \ME\MerchandisingSfl\Models\Order::DELIVERY_TERMS, 'value' => $order->delivery_term])
+    @include('merchandising-sfl::admin.partials.input', ['name' => 'cutting_excess_percent', 'label' => 'Cutting Allowance % (blank = ' . (float) config('merchandising-sfl.cutting_excess_percent', 5) . '%)', 'type' => 'number', 'value' => $order->cutting_excess_percent !== null ? (float) $order->cutting_excess_percent : null, 'attrs' => 'max="100" placeholder="' . (float) config('merchandising-sfl.cutting_excess_percent', 5) . '"'])
     @include('merchandising-sfl::admin.partials.select', ['name' => 'payment_term_id', 'label' => 'Payment Term', 'options' => \ME\MerchandisingSfl\Models\Commercial\PaymentTerm::query()->active()->orderBy('days')->orderBy('name')->pluck('name', 'id'), 'value' => $order->payment_term_id])
     <div class="col-md-3 mb-3">
         <label class="form-label">Attachment (contract / PO sheet)</label>

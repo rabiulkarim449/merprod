@@ -40,7 +40,7 @@ class Order extends Model
 
     protected $fillable = [
         'order_no', 'buyer_id', 'season_id', 'merchandiser_id', 'factory_id', 'inquiry_id', 'buyer_order_ref',
-        'order_date', 'currency_id', 'delivery_term', 'payment_term_id', 'attachment', 'remarks', 'is_quick_entry', 'created_by',
+        'order_date', 'currency_id', 'delivery_term', 'payment_term_id', 'attachment', 'remarks', 'is_quick_entry', 'cutting_excess_percent', 'created_by',
     ];
 
     protected $casts = [
@@ -48,7 +48,24 @@ class Order extends Model
         'confirmed_at' => 'datetime',
         'total_value' => 'decimal:4',
         'is_quick_entry' => 'boolean',
+        'cutting_excess_percent' => 'decimal:2',
     ];
+
+    /** Cutting allowance (%) above each size's order qty: this order's own value, else the config default. */
+    public function cuttingExcessPercent(): float
+    {
+        return $this->cutting_excess_percent !== null
+            ? (float) $this->cutting_excess_percent
+            : (float) config('merchandising-sfl.cutting_excess_percent', 5);
+    }
+
+    /** Most pieces of one size that may be cut: order qty + the allowance (this order's, or $percent), a fraction rounded up (10.1 → 11). */
+    public function cuttingMax(int $orderQty, ?float $percent = null): int
+    {
+        $percent ??= $this->cuttingExcessPercent();
+
+        return (int) ceil(round($orderQty * (100 + $percent) / 100, 6));
+    }
 
     public function paymentTerm(): BelongsTo
     {

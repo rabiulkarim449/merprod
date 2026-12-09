@@ -1,7 +1,7 @@
 @extends(adminTheme() . 'layouts.app')
 
 @section('title')
-    <title>{{ websiteTitle('New Cutting') }}</title>
+    <title>{{ websiteTitle($cutting ? 'Edit Cutting ' . $cutting->cutting_no : 'New Cutting') }}</title>
 @endsection
 
 @section('contents')
@@ -11,20 +11,34 @@
 
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h4 class="mb-0">New Cutting</h4>
+            <h4 class="mb-0">{{ $cutting ? 'Edit Cutting ' . $cutting->cutting_no : 'New Cutting' }}</h4>
             <a href="{{ route('msfl.production.cuttings.index') }}" class="btn btn-sm ui-act ui-act-back" title="Back"><i class="fa-solid fa-arrow-left"></i> Back</a>
         </div>
         <div class="card-body">
-            <form method="POST" action="{{ route('msfl.production.cuttings.store') }}">
+            @php
+                // Edit: saved sizes and parts (part => [size_id => qty]) fill the form.
+                $savedSizes = $cutting ? $cutting->sizes->pluck('qty', 'size_id') : collect();
+                $savedParts = $cutting && $cutting->parts->isNotEmpty()
+                    ? $cutting->parts->groupBy('part_name')->map(fn ($rows, $name) => ['part_name' => $name, 'sizes' => $rows->pluck('qty', 'size_id')->all()])->values()->all()
+                    : [[]];
+            @endphp
+            <form method="POST" action="{{ $cutting ? route('msfl.production.cuttings.update', $cutting) : route('msfl.production.cuttings.store') }}">
                 @csrf
+                @if($cutting) @method('PUT') @endif
                 <div class="row">
-                    @include('merchandising-sfl::admin.production.partials.po-select', ['selected' => $selectedPo])
-                    @include('merchandising-sfl::admin.partials.input', ['name' => 'cutting_date', 'label' => 'Cutting Date', 'type' => 'date', 'required' => true, 'value' => now()])
-                    @include('merchandising-sfl::admin.partials.input', ['name' => 'table_no', 'label' => 'Table No'])
-                    @include('merchandising-sfl::admin.partials.input', ['name' => 'lay_count', 'label' => 'Lay / Ply Count', 'type' => 'number'])
-                    @include('merchandising-sfl::admin.partials.input', ['name' => 'fabric_used', 'label' => 'Fabric Used', 'type' => 'number'])
-                    @include('merchandising-sfl::admin.partials.input', ['name' => 'bundle_size', 'label' => 'Pcs per Bundle', 'type' => 'number', 'required' => true, 'value' => 20])
-                    @include('merchandising-sfl::admin.partials.input', ['name' => 'remarks', 'label' => 'Remarks'])
+                    @if($cutting)
+                        {{-- An edited cutting stays on its PO. --}}
+                        @include('merchandising-sfl::admin.production.partials.po-select', ['selected' => $selectedPo, 'name' => 'order_po_locked', 'required' => false])
+                    @else
+                        @include('merchandising-sfl::admin.production.partials.po-select', ['selected' => $selectedPo])
+                    @endif
+                    @include('merchandising-sfl::admin.partials.input', ['name' => 'cutting_date', 'label' => 'Cutting Date', 'type' => 'date', 'required' => true, 'value' => $cutting?->cutting_date ?? now()])
+                    @include('merchandising-sfl::admin.partials.input', ['name' => 'table_no', 'label' => 'Table No', 'value' => $cutting?->table_no])
+                    @include('merchandising-sfl::admin.partials.input', ['name' => 'lay_count', 'label' => 'Lay / Ply Count', 'type' => 'number', 'value' => $cutting?->lay_count])
+                    @include('merchandising-sfl::admin.partials.input', ['name' => 'fabric_used', 'label' => 'Fabric Used', 'type' => 'number', 'value' => $cutting && $cutting->fabric_used !== null ? (float) $cutting->fabric_used : null])
+                    @include('merchandising-sfl::admin.partials.input', ['name' => 'bundle_size', 'label' => 'Pcs per Bundle', 'type' => 'number', 'required' => true, 'value' => $cutting?->bundle_size ?? 20])
+                    @include('merchandising-sfl::admin.partials.input', ['name' => 'extra_cut_percent', 'label' => 'Extra Cutting % (Allowance)', 'type' => 'number', 'value' => $cutting && $cutting->extra_cut_percent !== null ? (float) $cutting->extra_cut_percent : null, 'attrs' => 'id="extraCutPct" max="100" placeholder="0"'])
+                    @include('merchandising-sfl::admin.partials.input', ['name' => 'remarks', 'label' => 'Remarks', 'value' => $cutting?->remarks])
                 </div>
 
                 <h6>Cut Quantity per Size <small class="text-muted">— total: <span id="cutTotal">0</span> pcs</small></h6>
@@ -33,7 +47,7 @@
                     @foreach($sizes as $size)
                         <div class="col-md-2 col-4 mb-2" data-size-box="{{ $size->id }}">
                             <label class="form-label small mb-0">{{ $size->name }} <small class="text-muted" data-size-info="{{ $size->id }}"></small></label>
-                            <input type="number" min="0" step="1" name="sizes[{{ $size->id }}]" class="form-control form-control-sm" value="{{ old('sizes.' . $size->id) }}" data-cut-qty>
+                            <input type="number" min="0" step="1" name="sizes[{{ $size->id }}]" class="form-control form-control-sm" value="{{ old('sizes.' . $size->id, $savedSizes[$size->id] ?? '') }}" data-cut-qty>
                         </div>
                     @endforeach
                 </div>
@@ -47,7 +61,7 @@
                     <table class="table table-bordered table-sm align-middle">
                         <thead><tr><th style="min-width:150px">Part</th>@foreach($sizes as $size)<th class="text-center" data-size-col="{{ $size->id }}" style="width:90px">{{ $size->name }}</th>@endforeach<th class="text-right" style="width:80px">Total</th><th style="width:40px"></th></tr></thead>
                         <tbody id="partRowsBody">
-                            @foreach(old('parts', [[]]) as $i => $part)
+                            @foreach(old('parts', $savedParts) as $i => $part)
                                 <tr>
                                     <td><select name="parts[{{ $i }}][part_name]" class="form-control form-control-sm" data-part-name><option value="">— Part —</option>@foreach($garmentParts as $gp)<option value="{{ $gp }}" @selected(($part['part_name'] ?? '') === $gp)>{{ $gp }}</option>@endforeach</select></td>
                                     @foreach($sizes as $size)
@@ -71,8 +85,8 @@
                     </tr>
                 </template>
 
-                <button type="submit" class="btn mt-2 btn-sm ui-act ui-act-save" title="Save Cutting & Make Bundles"><i class="fa-solid fa-floppy-disk"></i> Save Cutting &amp; Make Bundles</button>
-                <a href="{{ route('msfl.production.cuttings.index') }}" class="btn mt-2 btn-sm ui-act ui-act-cancel" title="Cancel"><i class="fa-solid fa-ban"></i> Cancel</a>
+                <button type="submit" class="btn mt-2 btn-sm ui-act ui-act-save" title="Save Cutting & Make Bundles"><i class="fa-solid fa-floppy-disk"></i> {{ $cutting ? 'Update Cutting & Remake Bundles' : 'Save Cutting & Make Bundles' }}</button>
+                <a href="{{ $cutting ? route('msfl.production.cuttings.show', $cutting) : route('msfl.production.cuttings.index') }}" class="btn mt-2 btn-sm ui-act ui-act-cancel" title="Cancel"><i class="fa-solid fa-ban"></i> Cancel</a>
             </form>
         </div>
     </div>
@@ -88,7 +102,12 @@
     // PO size order qty and what is already cut, so the cutter sees the balance.
     const orderQty = @json($pos->mapWithKeys(fn ($po) => [$po->id => $po->sizes->pluck('qty', 'size_id')]));
     const cutQty = @json($cutBySize);
+    const excess = @json($excessByPo); // cutting allowance % of each PO's order
     const select = document.getElementById('poSelect');
+    const pctInput = document.getElementById('extraCutPct');
+    // Extra cutting %: what is typed, else the order's allowance. Each size = order × (1 + %), a fraction rounded up (10.1 → 11).
+    const pct = () => pctInput.value !== '' ? Math.max(0, parseFloat(pctInput.value) || 0) : (excess[select.value] || 0);
+    const maxOf = (po, o) => Math.ceil(+(o * (100 + pct()) / 100).toFixed(6));
     function total() {
         let t = 0;
         document.querySelectorAll('[data-cut-qty]').forEach(i => t += parseInt(i.value || 0, 10));
@@ -96,21 +115,37 @@
     }
     function hint() {
         const po = select.value, ordered = orderQty[po] || {}, cut = cutQty[po] || {};
+        let orderTotal = 0, cutTotal = 0;
+        Object.values(ordered).forEach(o => { orderTotal += +o; cutTotal += maxOf(po, +o); });
         document.querySelectorAll('[data-size-info]').forEach(el => {
             const id = el.dataset.sizeInfo, o = ordered[id];
-            el.textContent = o ? '(order ' + o + ', cut ' + (cut[id] || 0) + ')' : '';
+            if (! o) { el.textContent = ''; return; }
+            const max = maxOf(po, o), done = cut[id] || 0;
+            el.textContent = '(order ' + o + ' +' + pct() + '% = ' + max + ', cut ' + done + ', left ' + Math.max(0, max - done) + ')';
         });
-        document.getElementById('sizeHint').style.display = po ? 'none' : '';
+        document.getElementById('sizeHint').textContent = po
+            ? 'Extra cutting +' + pct() + '% per size (fraction rounded up): order ' + orderTotal + ' pcs → cutting ' + cutTotal + ' pcs (+' + (cutTotal - orderTotal) + '). A size can be cut up to that, or less.'
+            : 'Select a PO to see its order and already-cut quantity per size.';
+        checkMax();
     }
-    // PO picked → each empty size box gets what is still to cut (order − already cut); change it if the lay is smaller.
+    // PO picked / % changed → each empty size box gets what is still to cut (order + extra % − already cut); change it if the lay is smaller.
+    // Live warning when a size goes over its max (order + allowance − already cut); the server checks it again on save.
+    function checkMax() {
+        const po = select.value, ordered = orderQty[po] || {}, cut = cutQty[po] || {};
+        document.querySelectorAll('[data-cut-qty]').forEach(i => {
+            const id = i.name.match(/sizes\[(\d+)\]/)[1], o = ordered[id];
+            const over = o && parseInt(i.value || 0, 10) > maxOf(po, o) - (cut[id] || 0);
+            i.classList.toggle('is-invalid', !! over);
+        });
+    }
     function fillRemaining() {
         const po = select.value, ordered = orderQty[po] || {}, cut = cutQty[po] || {};
         document.querySelectorAll('[data-cut-qty]').forEach(i => {
             const id = i.name.match(/sizes\[(\d+)\]/)[1];
-            const left = Math.max(0, (ordered[id] || 0) - (cut[id] || 0));
+            const left = ordered[id] ? Math.max(0, maxOf(po, +ordered[id]) - (cut[id] || 0)) : 0;
             if (i.value === '' || i.dataset.autofilled === i.value) { i.value = left || ''; i.dataset.autofilled = i.value; }
         });
-        total();
+        total(); checkMax();
     }
     // Parts per size: only the PO's sizes, row totals, and a new part starts from the cut qty.
     const poColor = @json($pos->mapWithKeys(fn ($po) => [$po->id => $po->color->name ?? '']));
@@ -136,8 +171,16 @@
         partTotals();
     });
     document.getElementById('partRowsBody').addEventListener('msfl:rows-changed', () => { partColumns(); partTotals(); });
-    document.addEventListener('input', e => { if (e.target.matches('[data-cut-qty]')) total(); if (e.target.matches('[data-part-size]')) partTotals(); });
-    if (typeof $ !== 'undefined') { $(select).on('change', () => { hint(); partColumns(); fillRemaining(); }); } else { select.addEventListener('change', () => { hint(); partColumns(); fillRemaining(); }); }
+    document.addEventListener('input', e => { if (e.target.matches('[data-cut-qty]')) { total(); checkMax(); } if (e.target.matches('[data-part-size]')) partTotals(); });
+    // A new PO brings its order's allowance into the % box; the user can change it.
+    const onPo = () => { pctInput.value = select.value ? (excess[select.value] || 0) : ''; hint(); partColumns(); fillRemaining(); };
+    pctInput.addEventListener('input', () => { hint(); fillRemaining(); });
+    if (typeof $ !== 'undefined') { $(select).on('change', onPo); } else { select.addEventListener('change', onPo); }
+    if (select.value && pctInput.value === '') pctInput.value = excess[select.value] || 0;
+    @if($cutting)
+    // Edit: the PO can't change.
+    if (typeof $ !== 'undefined') { $(select).prop('disabled', true).trigger('change.select2'); } else { select.disabled = true; }
+    @endif
     hint(); total(); partColumns(); partTotals();
 })();
 </script>

@@ -32,7 +32,7 @@
     @endforeach
     <td data-no-size></td>
     <td class="text-right font-weight-bold" data-po-qty>0</td>
-    <td style="min-width:80px"><input type="number" step="any" min="0" name="{{ $n }}[unit_price]" class="form-control form-control-sm text-right{{ $bad('unit_price') }}" value="{{ $row['unit_price'] ?? '' }}" data-po-price></td>
+    <td style="min-width:80px"><input type="number" step="any" min="0" name="{{ $n }}[unit_price]" class="form-control form-control-sm text-right{{ $bad('unit_price') }}" value="{{ \ME\MerchandisingSfl\Support\Num::input($row['unit_price'] ?? '') }}" data-po-price></td>
     <td class="text-right" data-po-value>0.00</td>
     <td><input type="date" name="{{ $n }}[pcd_date]" class="form-control form-control-sm" value="{{ $row['pcd_date'] ?? '' }}"></td>
     <td><input type="date" name="{{ $n }}[shipment_date]" class="form-control form-control-sm{{ $bad('shipment_date') }}" value="{{ $row['shipment_date'] ?? '' }}" data-po-ship></td>

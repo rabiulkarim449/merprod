@@ -55,12 +55,12 @@
                                 <td>{{ $line->orderPo->color->name ?? '-' }}</td>
                                 <td class="text-right">{{ number_format($line->qty) }}</td>
                                 <td class="text-right">{{ number_format($line->cartons) }}</td>
-                                <td class="text-right">{{ number_format((float) $line->unit_price, 4) }}</td>
+                                <td class="text-right">{{ \ME\MerchandisingSfl\Support\Num::price($line->unit_price) }}</td>
                                 <td class="text-right">{{ number_format((float) $line->amount, 2) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
-                    <tfoot><tr class="font-weight-bold"><td colspan="4" class="text-right">Total</td><td class="text-right">{{ number_format($invoice->total_qty) }}</td><td class="text-right">{{ number_format($invoice->total_cartons) }}</td><td></td><td class="text-right">{{ $cur }} {{ number_format((float) $invoice->total_value, 2) }}</td></tr></tfoot>
+                    <tfoot><tr class="font-weight-bold"><td colspan="4" class="text-right">Total</td><td class="text-right">{{ number_format($invoice->total_qty) }}</td><td class="text-right">{{ number_format($invoice->total_cartons) }}</td><td></td><td class="text-right">{{ $cur }} {{ \ME\MerchandisingSfl\Support\Num::price((float) $invoice->total_value, 2) }}</td></tr></tfoot>
                 </table>
             </div>
             <p class="small mb-0"><strong>In words:</strong> {{ $invoice->amountInWords() }}</p>

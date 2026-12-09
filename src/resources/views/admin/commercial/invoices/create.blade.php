@@ -27,7 +27,7 @@
             </form>
 
             @if($lc)
-                <div class="alert alert-light border small py-2">{{ $lc->label() }} · LC value {{ $lc->currency->code ?? '' }} {{ number_format((float) $lc->lc_value, 2) }} · last shipment {{ $lc->last_shipment_date?->format('d M Y') ?? '-' }} · expiry {{ $lc->expiry_date?->format('d M Y') ?? '-' }}</div>
+                <div class="alert alert-light border small py-2">{{ $lc->label() }} · LC value {{ $lc->currency->code ?? '' }} {{ \ME\MerchandisingSfl\Support\Num::price((float) $lc->lc_value, 2) }} · last shipment {{ $lc->last_shipment_date?->format('d M Y') ?? '-' }} · expiry {{ $lc->expiry_date?->format('d M Y') ?? '-' }}</div>
                 <form method="POST" action="{{ route('msfl.commercial.invoices.store') }}">
                     @csrf
                     @include('merchandising-sfl::admin.commercial.invoices.partials.form')

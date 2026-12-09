@@ -41,17 +41,8 @@ class CuttingController extends Controller
     {
         $this->authorize('msfl_prod_cutting.add');
 
-        $pos = Lookups::productionPos()->load('sizes');
-        $cutBySize = Cutting::query()->join('msfl_prod_cutting_sizes as cs', 'cs.cutting_id', '=', 'msfl_prod_cuttings.id')
-            ->whereNull('msfl_prod_cuttings.deleted_at')
-            ->selectRaw('order_po_id, cs.size_id, SUM(cs.qty) qty')->groupBy('order_po_id', 'cs.size_id')->get()
-            ->groupBy('order_po_id')->map(fn ($rows) => $rows->pluck('qty', 'size_id'));
-
-        return view('merchandising-sfl::admin.production.cuttings.create', [
-            'pos' => $pos,
-            'cutBySize' => $cutBySize,
-            'sizes' => Size::query()->get(['id', 'name']),
-            'garmentParts' => Lookups::garmentParts(),
+        return view('merchandising-sfl::admin.production.cuttings.create', $this->formData() + [
+            'cutting' => null,
             'selectedPo' => $request->integer('order_po_id') ?: null,
         ]);
     }
@@ -60,13 +51,68 @@ class CuttingController extends Controller
     {
         $this->authorize('msfl_prod_cutting.add');
 
+        $cutting = $this->save($request, null, $numbers);
+
+        return redirect()->route('msfl.production.cuttings.show', $cutting)
+            ->with('success', "Cutting {$cutting->cutting_no} saved — {$cutting->total_qty} pcs in {$cutting->bundles()->count()} bundles.");
+    }
+
+    /** Edit a cutting: same form, PO locked; sizes, parts and bundles are saved again (bundles renumbered). */
+    public function edit(Cutting $cutting): View
+    {
+        $this->authorize('msfl_prod_cutting.edit');
+
+        $cutting->load(['sizes', 'parts']);
+
+        return view('merchandising-sfl::admin.production.cuttings.create', $this->formData($cutting) + [
+            'cutting' => $cutting,
+            'selectedPo' => $cutting->order_po_id,
+        ]);
+    }
+
+    public function update(Request $request, Cutting $cutting, DocumentNumberService $numbers): RedirectResponse
+    {
+        $this->authorize('msfl_prod_cutting.edit');
+
+        $cutting = $this->save($request, $cutting, $numbers);
+
+        return redirect()->route('msfl.production.cuttings.show', $cutting)
+            ->with('success', "Cutting {$cutting->cutting_no} updated — {$cutting->total_qty} pcs in {$cutting->bundles()->count()} bundles.");
+    }
+
+    /** POs, what is already cut per PO · size (without $editing), allowance per PO, sizes and parts for the form. */
+    private function formData(?Cutting $editing = null): array
+    {
+        $pos = Lookups::productionPos()->load('sizes');
+        if ($editing && ! $pos->contains('id', $editing->order_po_id)) {
+            $pos->push($editing->orderPo->load(['order.buyer', 'style', 'color', 'sizes']));
+        }
+        $cutBySize = Cutting::query()->join('msfl_prod_cutting_sizes as cs', 'cs.cutting_id', '=', 'msfl_prod_cuttings.id')
+            ->whereNull('msfl_prod_cuttings.deleted_at')
+            ->when($editing, fn ($q) => $q->where('msfl_prod_cuttings.id', '!=', $editing->id))
+            ->selectRaw('order_po_id, cs.size_id, SUM(cs.qty) qty')->groupBy('order_po_id', 'cs.size_id')->get()
+            ->groupBy('order_po_id')->map(fn ($rows) => $rows->pluck('qty', 'size_id'));
+
+        return [
+            'pos' => $pos,
+            'cutBySize' => $cutBySize,
+            'excessByPo' => $pos->mapWithKeys(fn ($po) => [$po->id => $po->order?->cuttingExcessPercent() ?? (float) config('merchandising-sfl.cutting_excess_percent', 5)]),
+            'sizes' => Size::query()->get(['id', 'name']),
+            'garmentParts' => Lookups::garmentParts(),
+        ];
+    }
+
+    /** Validate and save a new cutting ($cutting = null) or an edited one; sizes, parts and bundles are written fresh. */
+    private function save(Request $request, ?Cutting $cutting, DocumentNumberService $numbers): Cutting
+    {
         $data = $request->validate([
-            'order_po_id' => ['required', Rule::exists('msfl_order_pos', 'id')],
+            'order_po_id' => [$cutting ? 'nullable' : 'required', Rule::exists('msfl_order_pos', 'id')],
             'cutting_date' => ['required', 'date', 'before_or_equal:today'],
             'table_no' => ['nullable', 'string', 'max:50'],
             'lay_count' => ['nullable', 'integer', 'min:0'],
             'fabric_used' => ['nullable', 'numeric', 'min:0'],
             'bundle_size' => ['required', 'integer', 'min:1', 'max:500'],
+            'extra_cut_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'remarks' => ['nullable', 'string', 'max:1000'],
             'sizes' => ['required', 'array'],
             'sizes.*' => ['nullable', 'integer', 'min:0'],
@@ -75,9 +121,11 @@ class CuttingController extends Controller
             'parts.*.sizes' => ['nullable', 'array'],
             'parts.*.sizes.*' => ['nullable', 'integer', 'min:0'],
         ]);
+        // An edited cutting stays on its PO.
+        $data['order_po_id'] = $cutting ? $cutting->order_po_id : $data['order_po_id'];
 
         $po = OrderPo::with('order')->findOrFail($data['order_po_id']);
-        if (($po->order->status ?? null) !== 'confirmed') {
+        if (! $cutting && ($po->order->status ?? null) !== 'confirmed') {
             throw ValidationException::withMessages(['order_po_id' => 'Only a confirmed order can go into production.']);
         }
 
@@ -93,20 +141,23 @@ class CuttingController extends Controller
             throw ValidationException::withMessages(['parts' => 'Parts can only be entered for sizes cut in this cutting.']);
         }
 
-        $cutting = DB::transaction(function () use ($data, $sizes, $parts, $numbers, $po) {
-            // Per size: everything cut so far plus this cutting stays within the order qty + the excess allowance.
+        return DB::transaction(function () use ($data, $sizes, $parts, $numbers, $po, $cutting) {
+            // Per size: everything cut so far (other cuttings) plus this cutting stays within the order qty + the extra cutting %.
             OrderPo::query()->whereKey($po->id)->lockForUpdate()->first();
             $ordered = $po->sizes()->pluck('qty', 'size_id');
             $cutSoFar = DB::table('msfl_prod_cutting_sizes as s')->join('msfl_prod_cuttings as c', 'c.id', '=', 's.cutting_id')
-                ->whereNull('c.deleted_at')->where('c.order_po_id', $po->id)->groupBy('s.size_id')->selectRaw('s.size_id, SUM(s.qty) q')->pluck('q', 'size_id');
-            $excess = (float) config('merchandising-sfl.cutting_excess_percent', 5);
-            $names = Size::query()->whereIn('id', $sizes->keys())->pluck('name', 'id');
+                ->whereNull('c.deleted_at')->where('c.order_po_id', $po->id)
+                ->when($cutting, fn ($q) => $q->where('c.id', '!=', $cutting->id))
+                ->groupBy('s.size_id')->selectRaw('s.size_id, SUM(s.qty) q')->pluck('q', 'size_id');
+            // Extra cutting % entered on the form; blank = the order's cutting allowance.
+            $excess = isset($data['extra_cut_percent']) ? (float) $data['extra_cut_percent'] : $po->order->cuttingExcessPercent();
+            $names = Size::query()->whereIn('id', $ordered->keys()->merge($sizes->keys()))->pluck('name', 'id');
             foreach ($sizes as $sizeId => $qty) {
                 $name = $names[$sizeId] ?? $sizeId;
                 if (! isset($ordered[$sizeId])) {
                     throw ValidationException::withMessages(["sizes.{$sizeId}" => "Size {$name} is not in this PO."]);
                 }
-                $max = (int) floor((int) $ordered[$sizeId] * (1 + $excess / 100));
+                $max = $po->order->cuttingMax((int) $ordered[$sizeId], $excess);
                 $after = (int) ($cutSoFar[$sizeId] ?? 0) + $qty;
                 if ($after > $max) {
                     throw ValidationException::withMessages(["sizes.{$sizeId}" => "Size {$name}: order {$ordered[$sizeId]} pcs (+{$excess}% allowed = {$max}), already cut " . (int) ($cutSoFar[$sizeId] ?? 0)
@@ -114,11 +165,34 @@ class CuttingController extends Controller
                 }
             }
 
-            $cutting = Cutting::create([
-                'cutting_no' => $numbers->next('cutting', Cutting::class, 'cutting_no'),
-                'total_qty' => $sizes->sum(),
-                'created_by' => auth()->id(),
-            ] + collect($data)->only(['order_po_id', 'cutting_date', 'table_no', 'lay_count', 'fabric_used', 'bundle_size', 'remarks'])->all());
+            if ($cutting) {
+                // Editing down: a size can't drop below what the next stage already took in of it.
+                $flow = app(\ME\MerchandisingSfl\Services\ProductionFlow::class);
+                $next = $flow->route($po)[1];
+                $old = $cutting->sizes()->pluck('qty', 'size_id');
+                foreach ($old->keys()->merge($sizes->keys())->unique() as $sizeId) {
+                    $summary = $flow->summary($po, null, (int) $sizeId);
+                    $taken = (int) ($summary[$next]['input'] ?? 0);
+                    $cutAfter = (int) $summary['cutting']['pass'] - (int) ($old[$sizeId] ?? 0) + (int) ($sizes[$sizeId] ?? 0);
+                    if ($taken > $cutAfter) {
+                        $name = $names[$sizeId] ?? $sizeId;
+                        throw ValidationException::withMessages(["sizes.{$sizeId}" => "Size {$name}: {$taken} pcs are already in " . $flow::label($next) . ', so the cut of this size can\'t go below ' . ($taken - $cutAfter + (int) ($sizes[$sizeId] ?? 0)) . '.']);
+                    }
+                }
+
+                $cutting->update(['total_qty' => $sizes->sum(), 'extra_cut_percent' => $excess]
+                    + collect($data)->only(['cutting_date', 'table_no', 'lay_count', 'fabric_used', 'bundle_size', 'remarks'])->all());
+                $cutting->sizes()->delete();
+                $cutting->parts()->delete();
+                $cutting->bundles()->delete();
+            } else {
+                $cutting = Cutting::create([
+                    'cutting_no' => $numbers->next('cutting', Cutting::class, 'cutting_no'),
+                    'total_qty' => $sizes->sum(),
+                    'extra_cut_percent' => $excess,
+                    'created_by' => auth()->id(),
+                ] + collect($data)->only(['order_po_id', 'cutting_date', 'table_no', 'lay_count', 'fabric_used', 'bundle_size', 'remarks'])->all());
+            }
 
             $n = 1;
             foreach ($sizes as $sizeId => $qty) {
@@ -140,9 +214,6 @@ class CuttingController extends Controller
 
             return $cutting;
         });
-
-        return redirect()->route('msfl.production.cuttings.show', $cutting)
-            ->with('success', "Cutting {$cutting->cutting_no} saved — {$cutting->total_qty} pcs in {$cutting->bundles()->count()} bundles.");
     }
 
     public function show(Cutting $cutting): View

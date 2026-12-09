@@ -17,7 +17,7 @@
     <tbody>
         <tr><th style="width:16%">Buyer</th><td>{{ $c['po']->order->buyer->name ?? '-' }}</td><th style="width:16%">Order / PO</th><td>{{ $c['po']->order->order_no }} · {{ $c['po']->po_no }}</td></tr>
         <tr><th>Style</th><td>{{ $c['po']->style?->label() }}</td><th>Color</th><td>{{ $c['po']->color->name ?? '-' }}</td></tr>
-        <tr><th>Cost Sheet</th><td>{{ $c['costSheet']->cost_sheet_no ?? 'No approved cost sheet' }}</td><th>FOB / pc</th><td>{{ $cur }} {{ number_format($c['po']->unit_price, 4) }}</td></tr>
+        <tr><th>Cost Sheet</th><td>{{ $c['costSheet']->cost_sheet_no ?? 'No approved cost sheet' }}</td><th>FOB / pc</th><td>{{ $cur }} {{ \ME\MerchandisingSfl\Support\Num::price($c['po']->unit_price) }}</td></tr>
     </tbody>
 </table>
 

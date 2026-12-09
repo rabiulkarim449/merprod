@@ -48,7 +48,7 @@
                         <td class="text-center" data-free="{{ $poId }}-{{ $s->id }}" data-free-qty="{{ $a['free'][$s->id] ?? 0 }}">@if($a['sizes']->contains('id', $s->id)){{ $a['free'][$s->id] ?? 0 }}<br><small class="text-muted">of {{ $a['packed'][$s->id] ?? 0 }}</small>@else<span class="text-muted">–</span>@endif</td>
                     @endforeach
                     <td class="text-right font-weight-bold">{{ array_sum($a['free']) }}</td>
-                    <td class="text-right">{{ number_format((float) $a['po']->unit_price, 4) }}</td>
+                    <td class="text-right">{{ \ME\MerchandisingSfl\Support\Num::price($a['po']->unit_price) }}</td>
                     <td><input type="text" name="line_remarks[{{ $poId }}]" class="form-control form-control-sm" maxlength="255" value="{{ $lineRemarks[$poId] ?? '' }}"></td>
                 </tr>
             @empty
@@ -141,7 +141,7 @@
         document.querySelector('[data-ctn-total-nw]').textContent = fmt(nw);
         document.querySelector('[data-ctn-total-gw]').textContent = fmt(gw);
         document.querySelector('[data-ctn-total-cbm]').textContent = fmt(cbm, 3);
-        document.querySelector('[data-ctn-total-value]').textContent = fmt(value);
+        document.querySelector('[data-ctn-total-value]').textContent = (r => r.toLocaleString(undefined, { minimumFractionDigits: Number.isInteger(r) ? 0 : 2, maximumFractionDigits: 2 }))(Math.round(value * 100) / 100);
         // Over what can be shipped → mark the "can ship" cell.
         document.querySelectorAll('[data-free]').forEach(function (cell) {
             cell.classList.toggle('table-danger', (used[cell.dataset.free] || 0) > parseInt(cell.dataset.freeQty));

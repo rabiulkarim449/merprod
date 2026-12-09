@@ -65,7 +65,7 @@
                                 <td>{{ $inquiry->style_ref ?? '-' }}</td>
                                 <td>{{ $inquiry->order_qty !== null ? number_format($inquiry->order_qty) : '-' }}</td>
                                 <td>{{ $inquiry->unit_price !== null ? number_format($inquiry->unit_price, 2) : '-' }}</td>
-                                <td>{{ $inquiry->total_value !== null ? number_format($inquiry->total_value, 2) : '-' }}</td>
+                                <td>{{ $inquiry->total_value !== null ? \ME\MerchandisingSfl\Support\Num::price($inquiry->total_value, 2) : '-' }}</td>
                                 <td>{{ optional($inquiry->extended_ship_date ?? $inquiry->target_ship_date)->format('d M Y') ?? '-' }}</td>
                                 <td>{{ $inquiry->merchandiser->name ?? '-' }}</td>
                                 <td>@include('merchandising-sfl::admin.partials.status-badge', ['model' => $inquiry])</td>

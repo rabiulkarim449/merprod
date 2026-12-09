@@ -75,7 +75,7 @@
                                 <td>{{ $order->season->name ?? '-' }}</td>
                                 <td>{{ $order->pos_count }}</td>
                                 <td>{{ number_format($order->total_qty) }}</td>
-                                <td>{{ $order->currency->code ?? '' }} {{ number_format($order->total_value, 2) }}</td>
+                                <td>{{ $order->currency->code ?? '' }} {{ \ME\MerchandisingSfl\Support\Num::price($order->total_value, 2) }}</td>
                                 <td>{{ $order->merchandiser->name ?? '-' }}</td>
                                 <td>@include('merchandising-sfl::admin.partials.status-badge', ['model' => $order])</td>
                                 <td class="text-right">
