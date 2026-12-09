@@ -55,7 +55,8 @@
     .sew-board thead th { background: #6b7280; color: #fff; font-size: 10px; text-transform: uppercase; text-align: center; vertical-align: middle; }
     .sew-board td { vertical-align: middle; }
     .sew-board .sew-plan { background: #fef9e7; }
-    .sew-board thead th.sew-plan { background: #6b7280; }
+    /* Plan columns (SMV, Operator, Helper): light yellow like their cells, dark text so they read on any theme. */
+    .sew-board thead th.sew-plan { background: #fde68a !important; color: #374151 !important; }
     .sew-board .sew-break { background: #fdecec; color: #dc3545; }
     .sew-board .sew-low strong { color: #dc3545; }
     .sew-board tfoot td { font-weight: 700; background: #eef2ff; }
