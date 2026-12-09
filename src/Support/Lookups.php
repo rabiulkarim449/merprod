@@ -127,7 +127,7 @@ class Lookups
     public static function productionPos(): Collection
     {
         return Models\OrderPo::query()
-            ->with(['order:id,order_no,buyer_id,status', 'order.buyer:id,name', 'style:id,style_no,name', 'color:id,name'])
+            ->with(['order:id,order_no,buyer_id,status,cutting_excess_percent', 'order.buyer:id,name', 'style:id,style_no,name', 'color:id,name'])
             ->whereHas('order', fn ($q) => $q->where('status', 'confirmed'))
             ->latest('id')->get();
     }

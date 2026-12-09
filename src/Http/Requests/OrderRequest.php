@@ -60,6 +60,7 @@ class OrderRequest extends FormRequest
             'delivery_term' => ['nullable', Rule::in(array_keys(Order::DELIVERY_TERMS))],
             'payment_term_id' => ['nullable', Rule::exists('msfl_com_payment_terms', 'id')->whereNull('deleted_at')],
             'is_quick_entry' => ['nullable', 'boolean'],
+            'cutting_excess_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'remarks' => ['nullable', 'string', 'max:5000'],
             'attachment' => ['nullable', ...FileUploadService::RULES],
 

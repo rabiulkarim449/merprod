@@ -16,6 +16,7 @@
             <h4 class="mb-0">Cutting {{ $cutting->cutting_no }}</h4>
             <div class="d-flex gap-1">
                 <a href="{{ route('msfl.production.status.show', $cutting->order_po_id) }}" class="btn btn-sm ui-act ui-act-view" title="PO Status"><i class="fa-solid fa-eye"></i> PO Status</a>
+                @can('msfl_prod_cutting.edit')<a href="{{ route('msfl.production.cuttings.edit', $cutting) }}" class="btn btn-sm ui-act ui-act-edit" title="Edit"><i class="fa-solid fa-pen-to-square"></i> Edit</a>@endcan
                 @include('merchandising-sfl::admin.partials.print-button')
                 <a href="{{ route('msfl.production.cuttings.index') }}" class="btn btn-sm ui-act ui-act-back" title="Back"><i class="fa-solid fa-arrow-left"></i> Back</a>
             </div>
@@ -29,6 +30,7 @@
                 <div class="col-md-3 mb-2"><strong>Date:</strong> {{ $cutting->cutting_date->format('d-M-Y') }}</div>
                 <div class="col-md-3 mb-2"><strong>Table / Lay:</strong> {{ $cutting->table_no ?? '-' }} / {{ $cutting->lay_count ?? '-' }}</div>
                 <div class="col-md-3 mb-2"><strong>Fabric Used:</strong> {{ $cutting->fabric_used !== null ? (float) $cutting->fabric_used : '-' }}</div>
+                <div class="col-md-3 mb-2"><strong>Extra Cutting:</strong> {{ $cutting->extra_cut_percent !== null ? '+' . ((float) $cutting->extra_cut_percent) . '%' : '-' }}</div>
                 <div class="col-md-3 mb-2"><strong>Total:</strong> {{ number_format($cutting->total_qty) }} pcs · {{ $cutting->bundles->count() }} bundles</div>
                 @if($cutting->remarks)<div class="col-12 mb-2"><strong>Remarks:</strong> {{ $cutting->remarks }}</div>@endif
             </div>
