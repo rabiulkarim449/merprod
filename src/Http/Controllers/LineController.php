@@ -36,7 +36,8 @@ class LineController extends Controller
 
         // HR floor-lines: the ones not set up yet can be added; a line's own one stays selectable on edit.
         $floorLines = FloorLine::query()->active()->orderBy('floor_name')->orderBy('line_name')->get();
-        $usedFloorLineIds = Line::withTrashed()->pluck('hr_floor_line_id')->all();
+        // A deleted line's HR floor-line can be added again (the old row is restored).
+        $usedFloorLineIds = Line::query()->pluck('hr_floor_line_id')->all();
 
         $machineTypes = Lookups::machineTypes();
         $fromInventory = InventoryMachines::available();
@@ -48,10 +49,18 @@ class LineController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $this->authorize('msfl_line.add');
-        $data = $this->validated($request);
+        // msfl_lines.hr_floor_line_id is unique even for deleted rows: adding a deleted line again restores that row.
+        $deleted = Line::onlyTrashed()->where('hr_floor_line_id', $request->input('hr_floor_line_id'))->first();
+        $data = $this->validated($request, $deleted);
 
-        DB::transaction(function () use ($data) {
-            $line = Line::create($data['line'] + ['created_by' => auth()->id()]);
+        DB::transaction(function () use ($data, $deleted) {
+            if ($deleted) {
+                $deleted->restore();
+                $deleted->update($data['line']);
+                $line = $deleted;
+            } else {
+                $line = Line::create($data['line'] + ['created_by' => auth()->id()]);
+            }
             $this->syncMachines($line, $data['machines']);
         });
 

@@ -103,11 +103,16 @@
                 <form method="POST" action="{{ $modalLine ? route('msfl.lines.update', $modalLine) : route('msfl.lines.store') }}">
                     @csrf
                     @if($modalLine) @method('PUT') @endif
+                    <input type="hidden" name="_modal" value="lineModal{{ $modalLine->id ?? 'new' }}">
                     <div class="modal-header">
                         <h5 class="modal-title">{{ $modalLine ? 'Edit Line — ' . $modalLine->name : 'Add Line' }}</h5>
                         <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
                     </div>
                     <div class="modal-body">
+                        {{-- Errors of this form show here too (the modal opens again after a failed save). --}}
+                        @if($errors->any() && old('_modal') === 'lineModal' . ($modalLine->id ?? 'new'))
+                            <div class="alert alert-danger py-2 small mb-3">@foreach($errors->all() as $err)<div>{{ $err }}</div>@endforeach</div>
+                        @endif
                         @include('merchandising-sfl::admin.lines.partials.fields', ['line' => $modalLine])
                     </div>
                     <div class="modal-footer">
@@ -123,3 +128,16 @@
 @include('merchandising-sfl::admin.partials.delete-confirm-modal', ['modalId' => 'deleteLineModal', 'label' => 'line'])
 @include('merchandising-sfl::admin.partials.select2-init')
 @endsection
+
+@push('js')
+<script>
+(function () {
+    // A failed save opens its modal again, with the errors and what was typed.
+    @if($errors->any() && old('_modal'))
+        $(function () { $('#' + @json(old('_modal'))).modal('show'); });
+    @endif
+    // Floor / Line is a select2 (hidden select): the browser can't point at it when it's empty, so Save seemed to do nothing.
+    document.querySelectorAll('[id^="lineModal"] [name="hr_floor_line_id"]').forEach(sel => sel.addEventListener('invalid', () => alert('Select the Floor / Line first.')));
+})();
+</script>
+@endpush

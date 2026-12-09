@@ -43,7 +43,7 @@
             <p class="small text-muted mb-0">
                 Hourly cell: output (R = reject, W = rework). Red cell = below the hourly target. DHU = (reject + rework) ÷ checked × 100 ·
                 Work Min = manpower × hours × 60 · Prod Min = output × SMV · Efficiency = Prod Min ÷ Work Min.
-                Balance = color qty − sewn so far on all lines.
+                Balance = style · color total cut − sewn so far on all lines.
             </p>
         </div>
     </div>

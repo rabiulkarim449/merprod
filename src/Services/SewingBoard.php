@@ -23,6 +23,7 @@ use ME\MerchandisingSfl\Support\Lookups;
  *   Hourly       = the same per hour slot (an hour's work min = manpower × 60)
  *   Target eff % = target × SMV ÷ work min × 100
  *   Running day  = days the line has had sewing entries for the PO, up to this day
+ *   Balance      = the PO's (style · color) total cut to date − sewn on every line to date
  *
  * Only line entries of the Sewing screen count (stage sewing, kind production).
  */
@@ -90,6 +91,9 @@ class SewingBoard
         // PO sewing output to date over every line — what is left to sew.
         $poSewn = Entry::query()->where('stage', 'sewing')->where('kind', 'production')->whereIn('order_po_id', $pos->keys())
             ->whereDate('entry_date', '<=', $day)->selectRaw('order_po_id, SUM(pass_qty) o')->groupBy('order_po_id')->pluck('o', 'order_po_id');
+        // PO (style · color) total cut to date — balance = cut − sewn.
+        $poCut = \ME\MerchandisingSfl\Models\Production\Cutting::query()->whereIn('order_po_id', $pos->keys())
+            ->whereDate('cutting_date', '<=', $day)->selectRaw('order_po_id, SUM(total_qty) q')->groupBy('order_po_id')->pluck('q', 'order_po_id');
 
         $rows = [];
         foreach ($lines as $line) {
@@ -103,14 +107,14 @@ class SewingBoard
                 if (! $po) {
                     continue;
                 }
-                $rows[] = $this->row($line, $po, $plans->get($key), $hourly->get($key, collect()), $today->get($key), $before->get($key), (int) ($poSewn[$po->id] ?? 0), $life->get($key));
+                $rows[] = $this->row($line, $po, $plans->get($key), $hourly->get($key, collect()), $today->get($key), $before->get($key), (int) ($poSewn[$po->id] ?? 0), $life->get($key), (int) ($poCut[$po->id] ?? 0));
             }
         }
 
         return ['rows' => $rows, 'totals' => $this->totals(collect($rows)->reject(fn ($r) => $r['idle'] ?? false))];
     }
 
-    private function row(Line $line, OrderPo $po, ?SewingPlan $plan, Collection $hourly, $today, $before, int $poSewn, $life = null): array
+    private function row(Line $line, OrderPo $po, ?SewingPlan $plan, Collection $hourly, $today, $before, int $poSewn, $life = null, int $poCut = 0): array
     {
         $hours = [];
         foreach ($hourly as $h) {
@@ -151,7 +155,8 @@ class SewingBoard
             'dhu' => ($out + $rej + $rw) > 0 ? round(($rej + $rw) / ($out + $rej + $rw) * 100, 2) : 0,
             'previous' => $prev,
             'grand' => $prev + $out,
-            'balance' => max(0, (int) $po->po_qty - $poSewn),
+            'balance' => max(0, $poCut - $poSewn), // style · color total cut − sewn on all lines
+            'cut' => $poCut,
             'work_min' => $workMin,
             'prod_min' => $prodMin,
             'efficiency' => $workMin > 0 ? round($prodMin / $workMin * 100, 2) : 0,
