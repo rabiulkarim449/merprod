@@ -87,8 +87,8 @@
                                 <td>{{ $r['po']->style->style_no ?? '-' }}</td>
                                 <td>{{ $r['po']->color->name ?? '-' }}</td>
                                 <td class="text-right">{{ number_format($r['qty']) }}</td>
-                                <td class="text-right">{{ number_format((float) $r['po']->unit_price, 4) }}</td>
-                                <td class="text-right">{{ number_format($r['value'], 2) }}</td>
+                                <td class="text-right">{{ \ME\MerchandisingSfl\Support\Num::price($r['po']->unit_price) }}</td>
+                                <td class="text-right">{{ \ME\MerchandisingSfl\Support\Num::price($r['value'], 2) }}</td>
                                 <td>{{ $r['po']->shipment_date?->format('d M Y') ?? '-' }}</td>
                                 <td class="text-right">{{ number_format($r['packed']) }}</td>
                                 <td class="text-right">{{ number_format($r['invoiced']) }}</td>
@@ -102,7 +102,7 @@
                     @if($rows->isNotEmpty())
                         <tfoot><tr class="font-weight-bold">
                             <td colspan="4" class="text-right">Total</td><td class="text-right">{{ number_format($rows->sum('qty')) }}</td><td></td>
-                            <td class="text-right">{{ number_format($rows->sum('value'), 2) }}</td><td></td>
+                            <td class="text-right">{{ \ME\MerchandisingSfl\Support\Num::price($rows->sum('value'), 2) }}</td><td></td>
                             <td class="text-right">{{ number_format($rows->sum('packed')) }}</td><td class="text-right">{{ number_format($rows->sum('invoiced')) }}</td>
                             <td class="text-right">{{ number_format($rows->sum('available')) }}</td><td class="text-right">{{ number_format($rows->sum(fn ($r) => max(0, $r['qty'] - $r['invoiced']))) }}</td>
                         </tr></tfoot>
@@ -124,7 +124,7 @@
                                 <td>{{ $inv->shipMode->name ?? '-' }}</td>
                                 <td class="text-right">{{ number_format($inv->total_qty) }}</td>
                                 <td class="text-right">{{ number_format($inv->total_cartons) }}</td>
-                                <td class="text-right">{{ number_format((float) $inv->total_value, 2) }}</td>
+                                <td class="text-right">{{ \ME\MerchandisingSfl\Support\Num::price((float) $inv->total_value, 2) }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="8" class="text-center text-muted">No invoice yet{{ $lc->status === 'active' ? '' : ' — activate the LC first' }}.</td></tr>

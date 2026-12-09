@@ -12,10 +12,10 @@
     <div class="row">
         @foreach([
             ['Active LC / SC', number_format($totals['lcs']), 'fa-file-contract', $totals['drafts'] ? $totals['drafts'] . ' draft' : null],
-            ['LC Value (active)', number_format($totals['value'], 2), 'fa-sack-dollar', null],
+            ['LC Value (active)', \ME\MerchandisingSfl\Support\Num::price($totals['value'], 2), 'fa-sack-dollar', null],
             ['Shipped', number_format($totals['shipped'], 2), 'fa-ship', null],
             ['Balance to ship', number_format($totals['balance'], 2), 'fa-scale-balanced', null],
-            ['Invoices this month', number_format($totals['month_invoices']), 'fa-file-invoice-dollar', number_format($totals['month_value'], 2)],
+            ['Invoices this month', number_format($totals['month_invoices']), 'fa-file-invoice-dollar', \ME\MerchandisingSfl\Support\Num::price($totals['month_value'], 2)],
         ] as [$label, $value, $icon, $sub])
             <div class="col-md mb-3">
                 <div class="card h-100"><div class="card-body py-3">
@@ -42,7 +42,7 @@
                             <tr class="{{ $r['expiry_days'] < 0 ? 'table-danger' : 'table-warning' }}">
                                 <td><a href="{{ route('msfl.commercial.export-lcs.show', $r['lc']) }}">{{ $r['lc']->lc_no }}</a> <small class="text-muted">{{ $r['lc']->buyer_lc_no }}</small></td>
                                 <td>{{ $r['lc']->buyer->name ?? '-' }}</td>
-                                <td class="text-right">{{ $r['lc']->currency->code ?? '' }} {{ number_format((float) $r['lc']->lc_value, 2) }}</td>
+                                <td class="text-right">{{ $r['lc']->currency->code ?? '' }} {{ \ME\MerchandisingSfl\Support\Num::price((float) $r['lc']->lc_value, 2) }}</td>
                                 <td class="text-right">{{ number_format($r['shipped'], 2) }}</td>
                                 <td class="text-right font-weight-bold">{{ number_format($r['balance'], 2) }}</td>
                                 <td>{{ $r['lc']->last_shipment_date?->format('d M Y') ?? '-' }}</td>
@@ -75,7 +75,7 @@
                                 <td>{{ $inv->buyer->name ?? '-' }}</td>
                                 <td>{{ $inv->exportLc->lc_no ?? '-' }}</td>
                                 <td class="text-right">{{ number_format($inv->total_qty) }}</td>
-                                <td class="text-right">{{ number_format((float) $inv->total_value, 2) }}</td>
+                                <td class="text-right">{{ \ME\MerchandisingSfl\Support\Num::price((float) $inv->total_value, 2) }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="6" class="text-center text-muted">No invoice yet.</td></tr>

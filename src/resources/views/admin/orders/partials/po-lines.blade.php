@@ -24,8 +24,8 @@
                                 <td>{{ $po->color->name ?? '-' }}</td>
                                 @foreach($sizeColumns as $size)<td class="text-center">{{ $qtyBySize->get($size->id, '') }}</td>@endforeach
                                 <td class="text-right font-weight-bold">{{ number_format($po->po_qty) }}</td>
-                                <td class="text-right">{{ number_format($po->unit_price, 4) }}</td>
-                                <td class="text-right">{{ number_format($po->total_value, 2) }}</td>
+                                <td class="text-right">{{ \ME\MerchandisingSfl\Support\Num::price($po->unit_price) }}</td>
+                                <td class="text-right">{{ \ME\MerchandisingSfl\Support\Num::price($po->total_value, 2) }}</td>
                                 <td>{{ optional($po->pcd_date)->format('d M Y') ?? '-' }}</td>
                                 <td>{{ optional($po->shipment_date)->format('d M Y') ?? '-' }}</td>
                                 <td>{{ $po->shipMode->name ?? '-' }}</td>
@@ -41,7 +41,7 @@
                                 @foreach($sizeColumns as $size)
                                     <th class="text-center">{{ $order->pos->sum(fn ($po) => $po->sizes->where('size_id', $size->id)->sum('qty')) }}</th>
                                 @endforeach
-                                <th class="text-right">{{ number_format($order->total_qty) }}</th><th></th><th class="text-right">{{ number_format($order->total_value, 2) }}</th>
+                                <th class="text-right">{{ number_format($order->total_qty) }}</th><th></th><th class="text-right">{{ \ME\MerchandisingSfl\Support\Num::price($order->total_value, 2) }}</th>
                                 <th colspan="3"></th>
                             </tr>
                         </tfoot>

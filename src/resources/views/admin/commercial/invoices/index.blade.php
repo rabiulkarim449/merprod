@@ -58,7 +58,7 @@
                                 <td>{{ $inv->shipMode->name ?? '-' }}</td>
                                 <td class="text-right">{{ number_format($inv->total_qty) }}</td>
                                 <td class="text-right">{{ number_format($inv->total_cartons) }}</td>
-                                <td class="text-right text-nowrap">{{ $inv->exportLc->currency->code ?? '' }} {{ number_format((float) $inv->total_value, 2) }}</td>
+                                <td class="text-right text-nowrap">{{ $inv->exportLc->currency->code ?? '' }} {{ \ME\MerchandisingSfl\Support\Num::price((float) $inv->total_value, 2) }}</td>
                                 <td class="text-right text-nowrap">
                                     <a href="{{ route('msfl.commercial.invoices.show', $inv) }}" class="btn-custom ui-act ui-act-view" title="View"><i class="fa-solid fa-eye"></i></a>
                                     @can('msfl_com_invoice.edit')<a href="{{ route('msfl.commercial.invoices.edit', $inv) }}" class="btn-custom ui-act ui-act-edit" title="Edit"><i class="fa-solid fa-pen-to-square"></i></a>@endcan
@@ -70,7 +70,7 @@
                         @endforelse
                     </tbody>
                     @if($invoices->isNotEmpty())
-                        <tfoot><tr class="font-weight-bold"><td colspan="8" class="text-right">Total (this page)</td><td class="text-right">{{ number_format($invoices->sum('total_qty')) }}</td><td class="text-right">{{ number_format($invoices->sum('total_cartons')) }}</td><td class="text-right">{{ number_format($invoices->sum('total_value'), 2) }}</td><td></td></tr></tfoot>
+                        <tfoot><tr class="font-weight-bold"><td colspan="8" class="text-right">Total (this page)</td><td class="text-right">{{ number_format($invoices->sum('total_qty')) }}</td><td class="text-right">{{ number_format($invoices->sum('total_cartons')) }}</td><td class="text-right">{{ \ME\MerchandisingSfl\Support\Num::price($invoices->sum('total_value'), 2) }}</td><td></td></tr></tfoot>
                     @endif
                 </table>
             </div>

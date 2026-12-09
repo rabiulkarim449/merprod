@@ -203,9 +203,9 @@
                     </tr>
                     <tr>
                         <td>BUYER TARGET / PC</td>
-                        <td class="r">{{ $costSheet->buyer_target_price !== null ? $cur . ' ' . number_format((float) $costSheet->buyer_target_price, 4) : '-' }}</td>
+                        <td class="r">{{ $costSheet->buyer_target_price !== null ? $cur . ' ' . \ME\MerchandisingSfl\Support\Num::price($costSheet->buyer_target_price) : '-' }}</td>
                         <td class="c"><strong>FINAL / PC</strong></td>
-                        <td class="r"><strong>{{ $costSheet->final_price !== null ? $cur . ' ' . number_format((float) $costSheet->final_price, 4) : '-' }}</strong></td>
+                        <td class="r"><strong>{{ $costSheet->final_price !== null ? $cur . ' ' . \ME\MerchandisingSfl\Support\Num::price($costSheet->final_price) : '-' }}</strong></td>
                     </tr>
                 </table>
             </td>

@@ -39,8 +39,8 @@
                 <div class="col-md-3 mb-2"><strong>Color(s):</strong> {{ $inquiry->color_ref ?? '-' }}</div>
                 <div class="col-md-3 mb-2"><strong>Merchandiser:</strong> {{ $inquiry->merchandiser->name ?? '-' }}</div>
                 <div class="col-md-3 mb-2"><strong>Order Qty:</strong> {{ $inquiry->order_qty !== null ? number_format($inquiry->order_qty) : '-' }}</div>
-                <div class="col-md-3 mb-2"><strong>Unit Price:</strong> {{ $inquiry->unit_price !== null ? number_format($inquiry->unit_price, 4) : '-' }}</div>
-                <div class="col-md-3 mb-2"><strong>Total Value:</strong> {{ $inquiry->total_value !== null ? number_format($inquiry->total_value, 2) : '-' }}</div>
+                <div class="col-md-3 mb-2"><strong>Unit Price:</strong> {{ $inquiry->unit_price !== null ? \ME\MerchandisingSfl\Support\Num::price($inquiry->unit_price) : '-' }}</div>
+                <div class="col-md-3 mb-2"><strong>Total Value:</strong> {{ $inquiry->total_value !== null ? \ME\MerchandisingSfl\Support\Num::price($inquiry->total_value, 2) : '-' }}</div>
                 <div class="col-md-3 mb-2"><strong>Allocated Factory:</strong> {{ $inquiry->factory->name ?? '-' }}</div>
                 <div class="col-md-3 mb-2"><strong>Confirmation Due:</strong> {{ optional($inquiry->confirmation_due_date)->format('d M Y') ?? '-' }}</div>
                 <div class="col-md-3 mb-2"><strong>Target Ship Date:</strong> {{ optional($inquiry->target_ship_date)->format('d M Y') ?? '-' }}</div>
@@ -83,7 +83,7 @@
                                 <tr>
                                     <td><a href="{{ route('msfl.cost-sheets.show', $sheet) }}">{{ $sheet->cost_sheet_no }}</a></td>
                                     <td>{{ $sheet->costing_date->format('d M Y') }}</td>
-                                    <td>{{ number_format($sheet->offer_price, 4) }}</td>
+                                    <td>{{ \ME\MerchandisingSfl\Support\Num::price($sheet->offer_price) }}</td>
                                     <td>@include('merchandising-sfl::admin.partials.status-badge', ['model' => $sheet])</td>
                                 </tr>
                             @empty

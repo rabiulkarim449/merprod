@@ -61,9 +61,9 @@
                                 <td>{{ $sheet->style->style_no ?? $sheet->style_ref ?? '-' }}</td>
                                 <td>{{ $sheet->order_qty !== null ? number_format($sheet->order_qty) : '-' }}</td>
                                 <td>{{ number_format($sheet->total_cost, 2) }}</td>
-                                <td>{{ ($sheet->currency->code ?? '') }} {{ number_format($sheet->offer_price, 4) }}</td>
-                                <td>{{ $sheet->buyer_target_price !== null ? number_format($sheet->buyer_target_price, 4) : '-' }}</td>
-                                <td>{{ $sheet->final_price !== null ? number_format($sheet->final_price, 4) : '-' }}</td>
+                                <td>{{ ($sheet->currency->code ?? '') }} {{ \ME\MerchandisingSfl\Support\Num::price($sheet->offer_price) }}</td>
+                                <td>{{ $sheet->buyer_target_price !== null ? \ME\MerchandisingSfl\Support\Num::price($sheet->buyer_target_price) : '-' }}</td>
+                                <td>{{ $sheet->final_price !== null ? \ME\MerchandisingSfl\Support\Num::price($sheet->final_price) : '-' }}</td>
                                 <td>@include('merchandising-sfl::admin.partials.status-badge', ['model' => $sheet])</td>
                                 <td class="text-right">
                                     @can('msfl_cost_sheet.view')

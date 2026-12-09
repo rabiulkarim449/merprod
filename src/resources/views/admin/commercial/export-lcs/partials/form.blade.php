@@ -16,7 +16,7 @@
     @include('merchandising-sfl::admin.partials.input', ['name' => 'lc_date', 'label' => 'LC / SC Date', 'type' => 'date', 'required' => true, 'value' => $lc->lc_date])
 
     @include('merchandising-sfl::admin.partials.select', ['name' => 'currency_id', 'label' => 'Currency', 'options' => $currencies->pluck('code', 'id'), 'value' => $lc->currency_id])
-    @include('merchandising-sfl::admin.partials.input', ['name' => 'lc_value', 'label' => 'LC Value', 'type' => 'number', 'required' => true, 'value' => $lc->lc_value, 'attrs' => 'step=any data-lc-value'])
+    @include('merchandising-sfl::admin.partials.input', ['name' => 'lc_value', 'label' => 'LC Value', 'type' => 'number', 'required' => true, 'value' => \ME\MerchandisingSfl\Support\Num::input($lc->lc_value), 'attrs' => 'step=any data-lc-value'])
     @include('merchandising-sfl::admin.partials.input', ['name' => 'tolerance_percent', 'label' => 'Tolerance ± %', 'type' => 'number', 'value' => $lc->tolerance_percent, 'attrs' => 'step=any'])
     @include('merchandising-sfl::admin.partials.input', ['name' => 'last_shipment_date', 'label' => 'Last Shipment Date', 'type' => 'date', 'value' => $lc->last_shipment_date])
 
@@ -51,8 +51,8 @@
                     <td>{{ $po->style->style_no ?? '-' }}</td>
                     <td>{{ $po->color->name ?? '-' }}</td>
                     <td class="text-right">{{ number_format($po->po_qty) }}</td>
-                    <td class="text-right">{{ number_format((float) $po->unit_price, 4) }}</td>
-                    <td class="text-right">{{ number_format($value, 2) }}</td>
+                    <td class="text-right">{{ \ME\MerchandisingSfl\Support\Num::price($po->unit_price) }}</td>
+                    <td class="text-right">{{ \ME\MerchandisingSfl\Support\Num::price($value, 2) }}</td>
                     <td>{{ $po->pcd_date?->format('d M Y') ?? '-' }}</td>
                     <td>{{ $po->shipment_date?->format('d M Y') ?? '-' }}</td>
                 </tr>
@@ -66,7 +66,7 @@
 <script>
 (function () {
     const body = document.getElementById('lcPoBody');
-    const fmt = (v) => v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmt = v => { const r = Math.round(v * 100) / 100; return r.toLocaleString(undefined, { minimumFractionDigits: Number.isInteger(r) ? 0 : 2, maximumFractionDigits: 2 }); }; // 495,000 / 1,234.50
     function buyer() { return document.querySelector('[name="buyer_id"]').value; }
 
     // Only the picked buyer's POs; another buyer's ticks are cleared.
