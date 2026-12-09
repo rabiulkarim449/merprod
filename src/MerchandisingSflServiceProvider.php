@@ -9,6 +9,8 @@ class MerchandisingSflServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        $this->registerNumberInputStyle();
+
         $this->loadRoutesFrom(__DIR__ . '/routes/web.php');
         $this->loadViewsFrom(__DIR__ . '/resources/views', 'merchandising-sfl');
         $this->loadMigrationsFrom(__DIR__ . '/database/migrations');
@@ -71,5 +73,26 @@ class MerchandisingSflServiceProvider extends ServiceProvider
         }
 
         Config::set('permission', $main);
+    }
+
+    /**
+     * Number inputs across the admin panel: no spinner arrows, text centered.
+     * Pushed once per request into the admin layout's @stack('css'); every
+     * SFL package registers this, the shared container flag keeps it single.
+     */
+    private function registerNumberInputStyle(): void
+    {
+        \Illuminate\Support\Facades\View::composer('*layouts.app', function ($view) {
+            if ($this->app->bound('sfl.number-input-style')) {
+                return;
+            }
+            $this->app->instance('sfl.number-input-style', true);
+
+            $view->getFactory()->startPush('css', '<style>'
+                . 'input[type="number"]::-webkit-outer-spin-button,'
+                . 'input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}'
+                . 'input[type="number"]{-moz-appearance:textfield;appearance:textfield;text-align:center !important;}'
+                . '</style>');
+        });
     }
 }
