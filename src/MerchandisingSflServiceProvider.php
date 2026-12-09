@@ -16,8 +16,19 @@ class MerchandisingSflServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(__DIR__ . '/database/migrations');
 
         if ($this->app->runningInConsole()) {
-            $this->commands([Console\Commands\Overview::class]);
+            $this->commands([Console\Commands\Overview::class, Console\Commands\SewingHourlyMailCommand::class]);
         }
+
+        // Sewing Hourly Production Report mail: 30 minutes after every sewing hour (8-9 AM → 9:30 …, OT hours only
+        // when they have output — the command decides). Needs the host cron: schedule:run.
+        $this->callAfterResolving(\Illuminate\Console\Scheduling\Schedule::class, function (\Illuminate\Console\Scheduling\Schedule $schedule) {
+            if (! config('merchandising-sfl.sewing_hourly_mail.enabled', true)) {
+                return;
+            }
+            $hours = collect(Services\SewingHourlyMail::mailSlots())->map(fn ($h) => $h + 1)->implode(',');
+            $minute = (int) config('merchandising-sfl.sewing_hourly_mail.minute', 30);
+            $schedule->command('msfl:sewing-hourly-mail')->cron("{$minute} {$hours} * * *")->withoutOverlapping();
+        });
 
         $this->mergeSidebar();
         $this->mergePermissions();

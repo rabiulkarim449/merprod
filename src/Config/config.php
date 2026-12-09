@@ -25,6 +25,15 @@ return [
     'sewing_hours' => range(8, 19),
     'sewing_break_hour' => 13,
 
+    // Sewing Hourly Production Report mail (msfl:sewing-hourly-mail): each hour's report goes out
+    // `minute` minutes after the hour ends (8-9 AM → 9:30). Hours from `regular_end` (17 = 5 PM) are OT:
+    // mailed only when output was entered for them. Recipients: permission msfl_sewing_hourly_mail.receive.
+    'sewing_hourly_mail' => [
+        'enabled' => (bool) env('MERCHANDISING_SFL_SEWING_HOURLY_MAIL', true),
+        'minute' => 30,
+        'regular_end' => 17,
+    ],
+
     // Cutting: how far above a size's order qty the total cut may go (wastage / excess allowance).
     'cutting_excess_percent' => (float) env('MERCHANDISING_SFL_CUTTING_EXCESS', 5),
 
