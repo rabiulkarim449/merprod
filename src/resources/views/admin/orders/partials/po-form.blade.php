@@ -12,6 +12,14 @@
     }
     $rowProps = compact('formSizes', 'styles', 'colors', 'shipModes');
 @endphp
+@push('css')
+<style>
+    /* Size qty boxes: still number fields, but without the up / down arrows (they ate the narrow cell). */
+    .po-form-table input[data-po-size]::-webkit-outer-spin-button,
+    .po-form-table input[data-po-size]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .po-form-table input[data-po-size] { -moz-appearance: textfield; appearance: textfield; }
+</style>
+@endpush
 <hr>
 <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap">
     <h6 class="mb-0">PO Lines <small class="text-muted">— one row per PO · style (a PO can have several styles); qty by size</small></h6>

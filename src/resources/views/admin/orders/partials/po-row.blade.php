@@ -28,7 +28,7 @@
         </select>
     </td>
     @foreach($formSizes as $size)
-        <td style="min-width:58px" data-size-col="{{ $size->id }}"><input type="number" min="0" step="1" name="{{ $n }}[sizes][{{ $size->id }}]" class="form-control form-control-sm text-right px-1{{ $bad('sizes') }}" value="{{ $sizes[$size->id] ?? '' }}" data-po-size></td>
+        <td style="min-width:58px" data-size-col="{{ $size->id }}"><input type="number" min="0" step="1" name="{{ $n }}[sizes][{{ $size->id }}]" class="form-control form-control-sm text-center px-1{{ $bad('sizes') }}" value="{{ $sizes[$size->id] ?? '' }}" data-po-size></td>
     @endforeach
     <td data-no-size></td>
     <td class="text-right font-weight-bold" data-po-qty>0</td>
