@@ -77,6 +77,7 @@ return [
         'msfl_prod_status' => ['label' => 'Production Status', 'permissions' => ['list' => 'List', 'all' => 'All']],
         'msfl_prod_requisition' => ['label' => 'Fabric Requisition', 'permissions' => ['list' => 'List', 'add' => 'Create', 'all' => 'All']],
         'msfl_prod_cutting' => ['label' => 'Cutting', 'permissions' => ['list' => 'List', 'add' => 'Create', 'edit' => 'Edit', 'view' => 'View', 'delete' => 'Delete', 'all' => 'All']],
+        'msfl_daily_production_mail' => ['label' => 'Daily Production Report Mail', 'permissions' => ['receive' => 'Receive Mail', 'all' => 'All']],
         'msfl_sewing_hourly_mail' => ['label' => 'Sewing Hourly Report Mail', 'permissions' => ['receive' => 'Receive Mail', 'all' => 'All']],
         'msfl_prod_entry' => ['label' => 'Stage Entries (Embroidery … Packing, QC, Rework, Buyer QC)', 'permissions' => ['list' => 'List', 'add' => 'Create', 'edit' => 'Edit', 'delete' => 'Delete', 'all' => 'All']],
         // 'approve' = record the buyer's approval (freezes the figures) / re-open.

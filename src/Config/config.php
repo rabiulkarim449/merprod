@@ -34,6 +34,13 @@ return [
         'regular_end' => 17,
     ],
 
+    // Daily Production report mail (msfl:daily-production-mail): the day's report every evening at `at`.
+    // Recipients: permission msfl_daily_production_mail.receive. No mail on a day without production entries.
+    'daily_production_mail' => [
+        'enabled' => (bool) env('MERCHANDISING_SFL_DAILY_PRODUCTION_MAIL', true),
+        'at' => env('MERCHANDISING_SFL_DAILY_PRODUCTION_MAIL_AT', '21:00'),
+    ],
+
     // Cutting: how far above a size's order qty the total cut may go (wastage / excess allowance).
     'cutting_excess_percent' => (float) env('MERCHANDISING_SFL_CUTTING_EXCESS', 5),
 
