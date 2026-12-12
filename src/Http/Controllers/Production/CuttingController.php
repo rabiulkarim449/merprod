@@ -60,7 +60,7 @@ class CuttingController extends Controller
     /** Edit a cutting: same form, PO locked; sizes, parts and bundles are saved again (bundles renumbered). */
     public function edit(Cutting $cutting): View
     {
-        $this->authorize('msfl_prod_cutting.edit');
+        $this->authorize(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY); // permission Production Edit
 
         $cutting->load(['sizes', 'parts']);
 
@@ -72,7 +72,7 @@ class CuttingController extends Controller
 
     public function update(Request $request, Cutting $cutting, DocumentNumberService $numbers): RedirectResponse
     {
-        $this->authorize('msfl_prod_cutting.edit');
+        $this->authorize(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY); // permission Production Edit
 
         $cutting = $this->save($request, $cutting, $numbers);
 

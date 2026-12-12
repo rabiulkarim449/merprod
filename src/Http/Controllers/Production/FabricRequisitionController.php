@@ -73,9 +73,116 @@ class FabricRequisitionController extends Controller
             return redirect()->route('msfl.production.requisitions.index')->with('error', 'The Inventory package is not installed.');
         }
 
+        return view('merchandising-sfl::admin.production.requisitions.create', $this->formData() + [
+            'selectedPo' => $request->integer('order_po_id') ?: null,
+            'link' => null,
+        ]);
+    }
+
+    /**
+     * Edit (permission Production Edit) while the store has not approved it yet — the same rule as
+     * Inventory's own requisition edit. The PO stays; date, store, department, purpose, remarks and items change.
+     */
+    public function edit(FabricRequisition $requisition): View|RedirectResponse
+    {
+        $this->authorize(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY);
+        abort_unless($this->inventoryAvailable(), 404);
+        if ($error = $this->notEditable($requisition)) {
+            return redirect()->route('msfl.production.requisitions.index')->with('error', $error);
+        }
+        $requisition->load(['orderPo.order.buyer', 'orderPo.style', 'orderPo.color', 'requisition.items']);
+
+        return view('merchandising-sfl::admin.production.requisitions.create', $this->formData() + [
+            'selectedPo' => $requisition->order_po_id,
+            'link' => $requisition,
+        ]);
+    }
+
+    public function update(Request $request, FabricRequisition $requisition): RedirectResponse
+    {
+        $this->authorize(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY);
+        abort_unless($this->inventoryAvailable(), 404);
+        if ($error = $this->notEditable($requisition)) {
+            return redirect()->route('msfl.production.requisitions.index')->with('error', $error);
+        }
+
+        [$data, $lines] = $this->validated($request, false);
+        $po = OrderPo::with(['order.buyer', 'style', 'color'])->findOrFail($requisition->order_po_id);
+        $store = \ME\SflInventory\Models\InvStore::findOrFail($data['store_id']);
+        $buyerStore = $store->type === self::storeType('TYPE_BUYER');
+        $req = $requisition->requisition;
+
+        DB::transaction(function () use ($req, $data, $lines, $po, $buyerStore) {
+            $req->update([
+                'requisition_date' => $data['requisition_date'],
+                'department_id' => $data['department_id'],
+                'requisition_for' => $data['requisition_for'] ?? null,
+                'store_id' => $data['store_id'],
+                'buyer_id' => $buyerStore ? app(\ME\SflInventory\Services\MerchandisingLink::class)->inventoryBuyerId($po->order->buyer_id) : null,
+                'style' => $buyerStore ? $po->style->style_no : null,
+                'remarks' => $data['remarks'] ?? null,
+            ]);
+            $req->items()->delete();
+            $this->createItems($req, $lines);
+        });
+
+        return redirect()->route('msfl.production.requisitions.index')->with('success', "Requisition {$req->requisition_no} updated.");
+    }
+
+    /** Why a requisition can't be edited (deleted in Inventory, or already approved / issued); null when it can. */
+    private function notEditable(FabricRequisition $requisition): ?string
+    {
+        $req = $requisition->requisition;
+        if (! $req) {
+            return 'This requisition was deleted in Inventory.';
+        }
+
+        return $req->status === 'pending' ? null : "Requisition {$req->requisition_no} is " . str_replace('_', ' ', $req->status) . ' — only a pending requisition can be edited.';
+    }
+
+    /** Header + item lines of the form; at least one item with a quantity. */
+    private function validated(Request $request, bool $creating): array
+    {
+        $data = $request->validate([
+            'order_po_id' => [$creating ? 'required' : 'nullable', Rule::exists('msfl_order_pos', 'id')],
+            'requisition_date' => ['required', 'date'],
+            'store_id' => ['required', Rule::exists('inv_stores', 'id')->whereNull('deleted_at')],
+            'department_id' => ['required', Rule::exists('inv_departments', 'id')],
+            'requisition_for' => ['nullable', Rule::in(\ME\SflInventory\Models\InvRequisitionPurpose::active()->pluck('code')->all())],
+            'remarks' => ['nullable', 'string', 'max:500'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.item_id' => ['nullable', Rule::exists('inv_items', 'id')->whereNull('deleted_at')],
+            'items.*.requested_qty' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        $lines = collect($data['items'])->filter(fn ($l) => filled($l['item_id'] ?? null) && (float) ($l['requested_qty'] ?? 0) > 0);
+        if ($lines->isEmpty()) {
+            throw ValidationException::withMessages(['items' => 'Add at least one item with a quantity.']);
+        }
+
+        return [$data, $lines];
+    }
+
+    private function createItems($requisition, $lines): void
+    {
+        foreach ($lines as $line) {
+            $item = \ME\SflInventory\Models\InvItem::find($line['item_id']);
+            [$colorId, $sizeId] = $item?->resolvedVariant(null, null) ?? [null, null];
+            $requisition->items()->create([
+                'item_id' => $line['item_id'],
+                'color_id' => $colorId,
+                'size_id' => $sizeId,
+                'requested_qty' => $line['requested_qty'],
+            ]);
+        }
+    }
+
+    /** Lists of the create / edit form. */
+    private function formData(): array
+    {
         $pos = Lookups::productionPos();
 
-        return view('merchandising-sfl::admin.production.requisitions.create', [
+        return [
             'pos' => $pos,
             'received' => $this->receivedByPo($pos),
             'stores' => \ME\SflInventory\Models\InvStore::query()
@@ -85,10 +192,9 @@ class FabricRequisitionController extends Controller
             'departments' => \ME\SflInventory\Models\InvDepartment::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'items' => \ME\SflInventory\Models\InvItem::query()->active()->with('unit:id,short_name,name')
                 ->orderBy('item_name')->get(['id', 'item_code', 'item_name', 'unit_id']),
-            'selectedPo' => $request->integer('order_po_id') ?: null,
             'buyerStoreType' => self::storeType('TYPE_BUYER'),
             'storeTypeLabels' => defined(\ME\SflInventory\Models\InvStore::class . '::TYPE_LABELS') ? \ME\SflInventory\Models\InvStore::TYPE_LABELS : self::STORE_TYPES_FALLBACK_LABELS,
-        ]);
+        ];
     }
 
     /**
@@ -121,22 +227,7 @@ class FabricRequisitionController extends Controller
         $this->authorize('msfl_prod_requisition.add');
         abort_unless($this->inventoryAvailable(), 404);
 
-        $data = $request->validate([
-            'order_po_id' => ['required', Rule::exists('msfl_order_pos', 'id')],
-            'requisition_date' => ['required', 'date'],
-            'store_id' => ['required', Rule::exists('inv_stores', 'id')->whereNull('deleted_at')],
-            'department_id' => ['required', Rule::exists('inv_departments', 'id')],
-            'requisition_for' => ['nullable', Rule::in(\ME\SflInventory\Models\InvRequisitionPurpose::active()->pluck('code')->all())],
-            'remarks' => ['nullable', 'string', 'max:500'],
-            'items' => ['required', 'array', 'min:1'],
-            'items.*.item_id' => ['nullable', Rule::exists('inv_items', 'id')->whereNull('deleted_at')],
-            'items.*.requested_qty' => ['nullable', 'numeric', 'min:0'],
-        ]);
-
-        $lines = collect($data['items'])->filter(fn ($l) => filled($l['item_id'] ?? null) && (float) ($l['requested_qty'] ?? 0) > 0);
-        if ($lines->isEmpty()) {
-            throw ValidationException::withMessages(['items' => 'Add at least one item with a quantity.']);
-        }
+        [$data, $lines] = $this->validated($request, true);
 
         $po = OrderPo::with(['order.buyer', 'style', 'color'])->findOrFail($data['order_po_id']);
         if (($po->order->status ?? null) !== 'confirmed') {
@@ -163,16 +254,7 @@ class FabricRequisitionController extends Controller
                 'created_by' => auth()->id(),
             ]);
 
-            foreach ($lines as $line) {
-                $item = \ME\SflInventory\Models\InvItem::find($line['item_id']);
-                [$colorId, $sizeId] = $item?->resolvedVariant(null, null) ?? [null, null];
-                $requisition->items()->create([
-                    'item_id' => $line['item_id'],
-                    'color_id' => $colorId,
-                    'size_id' => $sizeId,
-                    'requested_qty' => $line['requested_qty'],
-                ]);
-            }
+            $this->createItems($requisition, $lines);
 
             FabricRequisition::create(['order_po_id' => $po->id, 'inv_requisition_id' => $requisition->id, 'created_by' => auth()->id()]);
 

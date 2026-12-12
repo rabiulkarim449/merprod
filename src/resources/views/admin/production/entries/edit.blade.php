@@ -37,16 +37,26 @@
                 <div class="row">
                     @include('merchandising-sfl::admin.partials.input', ['name' => 'entry_date', 'label' => 'Date', 'type' => 'date', 'required' => true, 'value' => old('entry_date', $entry->entry_date->format('Y-m-d')), 'attrs' => 'max="' . now()->format('Y-m-d') . '"'])
                     @include('merchandising-sfl::admin.partials.input', ['name' => 'input_qty', 'label' => $split ? $split[0] : 'Input (pcs in)', 'type' => 'number', 'value' => old('input_qty', $entry->input_qty)])
-                    @include('merchandising-sfl::admin.partials.input', ['name' => 'pass_qty', 'label' => $isQc ? 'QC Pass' : ($split ? $split[1] : 'Output (done)'), 'type' => 'number', 'value' => old('pass_qty', $entry->pass_qty)])
+                    @if($isSewing)
+                        {{-- Hourly output: Inspected / Defect (auto) / Output, as on the Hourly Output form. --}}
+                        @include('merchandising-sfl::admin.partials.input', ['name' => 'inspected', 'label' => 'Inspected', 'type' => 'number', 'col' => 2, 'value' => old('inspected', $entry->pass_qty + $entry->rework_qty), 'attrs' => 'id="sewEditInspected"'])
+                        <div class="col-md-2 mb-3">
+                            <label class="form-label">Defect <small class="text-muted">(auto)</small></label>
+                            <input type="number" id="sewEditDefect" class="form-control form-control-sm" value="{{ $entry->rework_qty }}" readonly tabindex="-1" style="background:#fef2f2">
+                        </div>
+                    @endif
+                    @include('merchandising-sfl::admin.partials.input', ['name' => 'pass_qty', 'label' => $isQc ? 'QC Pass' : ($isSewing ? 'Output' : ($split ? $split[1] : 'Output (done)')), 'type' => 'number', 'col' => $isSewing ? 2 : 3, 'value' => old('pass_qty', $entry->pass_qty), 'attrs' => $isSewing ? 'id="sewEditOutput"' : ''])
                     @if($isQc)
                         @include('merchandising-sfl::admin.partials.input', ['name' => 'rework_qty', 'label' => 'Rework', 'type' => 'number', 'value' => old('rework_qty', $entry->rework_qty), 'attrs' => 'data-qty data-defect-total="rework"'])
                         @include('merchandising-sfl::admin.partials.input', ['name' => 'reject_qty', 'label' => 'Reject', 'type' => 'number', 'value' => old('reject_qty', $entry->reject_qty), 'attrs' => 'data-qty data-defect-total="reject"'])
                     @endif
                     @include('merchandising-sfl::admin.partials.input', ['name' => 'remarks', 'label' => 'Remarks', 'col' => 6, 'value' => old('remarks', $entry->remarks)])
                 </div>
-                @unless($isQc)
+                @if($isSewing)
+                    <p class="small text-muted mt-n2">Defect = Inspected − Output (fills itself), kept in the line as rework until it passes. Output can't be more than Inspected.@if($entry->hour_slot !== null) Hour: <strong>{{ ProductionFlow::hourSlots()[$entry->hour_slot] ?? $entry->hour_slot }}</strong>.@endif</p>
+                @elseif(! $isQc)
                     <p class="small text-muted mt-n2">Reject / rework of {{ strtolower($label) }} go in <strong>Production → QC</strong> and <strong>Production → Rework</strong>.</p>
-                @endunless
+                @endif
                 @if($isQc)
                 <p class="small text-muted mt-n2">Rework pieces stay in {{ strtolower($label) }} until they pass; rejects leave the flow. Break every reject / rework down below.</p>
 
@@ -82,6 +92,15 @@
 @push('js')
 <script>
 (function () {
+    // Sewing: Defect = Inspected − Output.
+    const ins = document.getElementById('sewEditInspected'), out = document.getElementById('sewEditOutput'), def = document.getElementById('sewEditDefect');
+    function sewDefect() {
+        if (! ins) return;
+        const a = ins.value === '' ? null : parseInt(ins.value, 10), b = parseInt(out.value || 0, 10);
+        def.value = a === null ? '' : Math.max(0, a - b);
+        out.classList.toggle('is-invalid', a !== null && b > a);
+    }
+    if (ins) { ins.addEventListener('input', sewDefect); out.addEventListener('input', sewDefect); sewDefect(); }
     function defectSums() {
         ['reject', 'rework'].forEach(function (type) {
             let sum = 0;

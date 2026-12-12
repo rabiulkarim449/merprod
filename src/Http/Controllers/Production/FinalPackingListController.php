@@ -87,7 +87,7 @@ class FinalPackingListController extends Controller
 
     public function edit(FinalPackingList $finalPackingList): View|RedirectResponse
     {
-        $this->authorize('msfl_final_packing_list.edit');
+        $this->authorize(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY); // permission Production Edit
         if (! $finalPackingList->isEditable()) {
             return redirect()->route('msfl.production.final-packing-lists.show', $finalPackingList)->with('error', 'A buyer-approved packing list cannot be edited — re-open it first.');
         }
@@ -97,7 +97,7 @@ class FinalPackingListController extends Controller
 
     public function update(Request $request, FinalPackingList $finalPackingList): RedirectResponse
     {
-        $this->authorize('msfl_final_packing_list.edit');
+        $this->authorize(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY); // permission Production Edit
         abort_unless($finalPackingList->isEditable(), 403);
         $data = $this->validated($request, $finalPackingList);
 

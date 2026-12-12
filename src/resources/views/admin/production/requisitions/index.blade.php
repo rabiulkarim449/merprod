@@ -56,7 +56,12 @@
                                     @endforeach
                                 </td>
                                 <td>{{ $link->creator->name ?? '-' }}</td>
-                                <td class="text-right">@if($req)<a href="{{ route('msfl.production.requisitions.show', $link) }}" class="btn-custom ui-act ui-act-view" title="Details"><i class="fa-solid fa-eye"></i></a>@endif</td>
+                                <td class="text-right text-nowrap">@if($req)<a href="{{ route('msfl.production.requisitions.show', $link) }}" class="btn-custom ui-act ui-act-view" title="Details"><i class="fa-solid fa-eye"></i></a>
+                                    {{-- Edit: permission Production Edit, while the store has not approved it. --}}
+                                    @if($req->status === 'pending')
+                                        @can(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY)<a href="{{ route('msfl.production.requisitions.edit', $link) }}" class="btn-custom ui-act ui-act-edit" title="Edit"><i class="fa-solid fa-pen-to-square"></i></a>@endcan
+                                    @endif
+                                @endif</td>
                             </tr>
                         @empty
                             <tr><td colspan="9" class="text-center text-muted">No requisition yet.</td></tr>

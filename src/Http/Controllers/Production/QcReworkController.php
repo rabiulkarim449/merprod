@@ -219,6 +219,92 @@ class QcReworkController extends Controller
             ->with('success', ProductionFlow::label($stage) . ($part ? " ({$part})" : '') . " {$what} saved for {$saved->count()} size(s).");
     }
 
+    /**
+     * Fixing a QC / Rework entry's figures (permission Production Edit). Step, PO, size, part and line stay as
+     * entered — delete and re-add the entry if those are wrong. Checked against the balance without this entry.
+     */
+    public function edit(Request $request, Entry $entry): View
+    {
+        $this->authorize(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY);
+        $kind = $this->kind($request);
+        abort_unless($entry->kind === $kind, 404);
+
+        $entry->load(['orderPo.order.buyer', 'orderPo.style', 'orderPo.color', 'size', 'line', 'defects']);
+
+        return view('merchandising-sfl::admin.production.qc-rework.edit', [
+            'kind' => $kind,
+            'entry' => $entry,
+            'garmentParts' => Lookups::garmentParts(),
+            'machines' => ProductionFlow::machines(),
+        ]);
+    }
+
+    public function update(Request $request, Entry $entry): RedirectResponse
+    {
+        $this->authorize(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY);
+        $kind = $this->kind($request);
+        abort_unless($entry->kind === $kind, 404);
+        $qc = $kind === 'qc';
+
+        $data = $request->validate([
+            'entry_date' => ['required', 'date', 'before_or_equal:today'],
+            'pass_qty' => ['nullable', 'integer', 'min:0'],
+            'rework_qty' => ['nullable', 'integer', 'min:0'],
+            'reject_qty' => ['nullable', 'integer', 'min:0'],
+            'remarks' => ['nullable', 'string', 'max:255'],
+            'defects' => ['nullable', 'array'],
+            'defects.*.type' => ['nullable', 'in:reject,rework'],
+            'defects.*.severity' => ['nullable', 'in:critical,major,minor'],
+            'defects.*.part_name' => ['nullable', 'string', 'max:100', Rule::exists('msfl_garment_parts', 'name')->whereNull('deleted_at')],
+            'defects.*.machine_id' => ['nullable', 'integer', Rule::exists('inv_machines', 'id')],
+            'defects.*.defect' => ['nullable', 'string', 'max:150'],
+            'defects.*.qty' => ['nullable', 'integer', 'min:0'],
+        ]);
+
+        $qty = [
+            'input_qty' => 0,
+            'pass_qty' => (int) ($data['pass_qty'] ?? 0),
+            'rework_qty' => $qc ? 0 : (int) ($data['rework_qty'] ?? 0),
+            'reject_qty' => (int) ($data['reject_qty'] ?? 0),
+        ];
+        $defects = collect($data['defects'] ?? [])
+            ->filter(fn ($d) => (int) ($d['qty'] ?? 0) > 0 && in_array($d['type'] ?? null, $qc ? ['reject'] : ['reject', 'rework'], true))->values();
+        if ($missing = \ME\MerchandisingSfl\Models\Production\EntryDefect::missingSeverity($defects)) {
+            throw ValidationException::withMessages(['defects' => $missing]);
+        }
+
+        DB::transaction(function () use ($entry, $qc, $qty, $defects, $data) {
+            $po = OrderPo::with('order')->lockForUpdate()->findOrFail($entry->order_po_id);
+            $errors = $this->balanceErrors($po, $entry->stage, $qc, $entry->part_name, (int) $entry->size_id, $qty, $entry->id)
+                + $this->flow->defectErrors($defects, $qty);
+            if ($errors) {
+                throw ValidationException::withMessages($errors);
+            }
+
+            $entry->update($qty + ['entry_date' => $data['entry_date'], 'remarks' => $data['remarks'] ?? null]);
+            // With the new figures: does what later entries already took still fit? (rolled back if not)
+            if ($error = $this->flow->editBlocked($entry->fresh())) {
+                throw ValidationException::withMessages(['pass_qty' => $error]);
+            }
+            $entry->defects()->delete();
+            foreach ($defects as $d) {
+                $entry->defects()->create([
+                    'type' => $d['type'],
+                    'severity' => $d['severity'] ?? null,
+                    'part_name' => filled($d['part_name'] ?? null) ? trim($d['part_name']) : $entry->part_name,
+                    'machine_id' => $d['machine_id'] ?? null,
+                    'defect' => $d['defect'] ?? null,
+                    'qty' => (int) $d['qty'],
+                ]);
+            }
+        });
+
+        $what = $qc ? "pass {$entry->pass_qty}, reject {$entry->reject_qty}" : "found {$entry->rework_qty}, pass {$entry->pass_qty}, reject {$entry->reject_qty}";
+
+        return redirect()->route("msfl.production.{$kind}.index")
+            ->with('success', ProductionFlow::label($entry->stage) . ($entry->part_name ? " ({$entry->part_name})" : '') . ' ' . ProductionFlow::KINDS[$kind] . " entry updated: {$what}.");
+    }
+
     public function destroy(Entry $entry): RedirectResponse
     {
         $this->authorize('msfl_prod_entry.delete');
@@ -249,7 +335,8 @@ class QcReworkController extends Controller
         return $request->route('kind') === 'rework' ? 'rework' : 'qc';
     }
 
-    private function balanceErrors(OrderPo $po, string $stage, bool $qc, ?string $part, int $sizeId, array $qty): array
+    /** $exclude: the entry being edited — its own pieces don't count against it. */
+    private function balanceErrors(OrderPo $po, string $stage, bool $qc, ?string $part, int $sizeId, array $qty, ?int $exclude = null): array
     {
         if (($po->order->status ?? null) !== 'confirmed') {
             return ['order_po_id' => 'Only a confirmed order can go into production.'];
@@ -262,8 +349,8 @@ class QcReworkController extends Controller
         }
 
         // The size's balance and the PO total (older entries may have no size) — the smaller one counts.
-        $size = $this->balance($po, $stage, $this->flow->summary($po, null, $sizeId), $part);
-        $total = $this->balance($po, $stage, $this->flow->summary($po), $part);
+        $size = $this->balance($po, $stage, $this->flow->summary($po, $exclude, $sizeId), $part);
+        $total = $this->balance($po, $stage, $this->flow->summary($po, $exclude), $part);
         $label = ProductionFlow::label($stage) . ($part ? " ({$part})" : '') . ' size ' . (Size::find($sizeId)->name ?? '');
 
         $ready = min($size['ready'], $total['ready']);

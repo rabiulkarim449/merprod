@@ -48,7 +48,7 @@
                                 <td class="text-right">{{ number_format($cutting->total_qty) }}</td>
                                 <td class="text-right">
                                     <a href="{{ route('msfl.production.cuttings.show', $cutting) }}" class="btn-custom ui-act ui-act-view" title="View"><i class="fa-solid fa-eye"></i></a>
-                                    @can('msfl_prod_cutting.edit')<a href="{{ route('msfl.production.cuttings.edit', $cutting) }}" class="btn-custom ui-act ui-act-edit" title="Edit"><i class="fa-solid fa-pen-to-square"></i></a>@endcan
+                                    @can(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY)<a href="{{ route('msfl.production.cuttings.edit', $cutting) }}" class="btn-custom ui-act ui-act-edit" title="Edit"><i class="fa-solid fa-pen-to-square"></i></a>@endcan
                                     @can('msfl_prod_cutting.delete')
                                         <button type="button" class="btn-custom ui-act ui-act-delete" data-toggle="modal" data-target="#deleteCuttingModal" data-action="{{ route('msfl.production.cuttings.destroy', $cutting) }}" title="Delete"><i class="fa-solid fa-trash"></i></button>
                                     @endcan

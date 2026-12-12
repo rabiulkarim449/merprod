@@ -76,6 +76,9 @@ return [
     'PRODUCTION' => [
         'msfl_prod_status' => ['label' => 'Production Status', 'permissions' => ['list' => 'List', 'all' => 'All']],
         'msfl_prod_requisition' => ['label' => 'Fabric Requisition', 'permissions' => ['list' => 'List', 'add' => 'Create', 'all' => 'All']],
+        // Edit button + page of every Production screen: Fabric Requisition, Cutting, Embroidery, Sewing, Washing,
+        // Finishing, Buyer QC, Packing, Final Packing List, QC / Rework. (Their own `.edit` ticks don't open an edit.)
+        'msfl_prod_edit' => ['label' => 'Production Edit (all Production edit pages)', 'permissions' => ['edit' => 'Edit', 'all' => 'All']],
         'msfl_prod_cutting' => ['label' => 'Cutting', 'permissions' => ['list' => 'List', 'add' => 'Create', 'edit' => 'Edit', 'view' => 'View', 'delete' => 'Delete', 'all' => 'All']],
         'msfl_daily_production_mail' => ['label' => 'Daily Production Report Mail', 'permissions' => ['receive' => 'Receive Mail', 'all' => 'All']],
         'msfl_sewing_hourly_mail' => ['label' => 'Sewing Hourly Report Mail', 'permissions' => ['receive' => 'Receive Mail', 'all' => 'All']],

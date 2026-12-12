@@ -16,7 +16,7 @@
             <h4 class="mb-0">Cutting {{ $cutting->cutting_no }}</h4>
             <div class="d-flex gap-1">
                 <a href="{{ route('msfl.production.status.show', $cutting->order_po_id) }}" class="btn btn-sm ui-act ui-act-view" title="PO Status"><i class="fa-solid fa-eye"></i> PO Status</a>
-                @can('msfl_prod_cutting.edit')<a href="{{ route('msfl.production.cuttings.edit', $cutting) }}" class="btn btn-sm ui-act ui-act-edit" title="Edit"><i class="fa-solid fa-pen-to-square"></i> Edit</a>@endcan
+                @can(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY)<a href="{{ route('msfl.production.cuttings.edit', $cutting) }}" class="btn btn-sm ui-act ui-act-edit" title="Edit"><i class="fa-solid fa-pen-to-square"></i> Edit</a>@endcan
                 @include('merchandising-sfl::admin.partials.print-button')
                 <a href="{{ route('msfl.production.cuttings.index') }}" class="btn btn-sm ui-act ui-act-back" title="Back"><i class="fa-solid fa-arrow-left"></i> Back</a>
             </div>

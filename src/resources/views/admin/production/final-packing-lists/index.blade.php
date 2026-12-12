@@ -56,7 +56,7 @@
                                 <td class="text-right text-nowrap">
                                     <a href="{{ route('msfl.production.final-packing-lists.show', $fpl) }}" class="btn-custom ui-act ui-act-view" title="View"><i class="fa-solid fa-eye"></i></a>
                                     @if($fpl->isEditable())
-                                        @can('msfl_final_packing_list.edit')<a href="{{ route('msfl.production.final-packing-lists.edit', $fpl) }}" class="btn-custom ui-act ui-act-edit" title="Edit"><i class="fa-solid fa-pen-to-square"></i></a>@endcan
+                                        @can(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY)<a href="{{ route('msfl.production.final-packing-lists.edit', $fpl) }}" class="btn-custom ui-act ui-act-edit" title="Edit"><i class="fa-solid fa-pen-to-square"></i></a>@endcan
                                         @can('msfl_final_packing_list.delete')<button type="button" class="btn-custom ui-act ui-act-delete" data-toggle="modal" data-target="#deleteFplModal" data-action="{{ route('msfl.production.final-packing-lists.destroy', $fpl) }}" title="Delete"><i class="fa-solid fa-trash"></i></button>@endcan
                                     @endif
                                 </td>

@@ -9,7 +9,7 @@
             <th>Size</th><th>Part</th><th>Line</th>
             <th class="text-right">In</th><th class="text-right">Pass</th><th class="text-right">Rework</th><th class="text-right">Reject</th>
             <th>Defects (part · machine · defect · pcs)</th><th>Remarks</th><th>By</th>
-            @canany(['msfl_prod_entry.edit', 'msfl_prod_entry.delete'])<th class="text-right">Actions</th>@endcanany
+            @canany([\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY, 'msfl_prod_entry.delete'])<th class="text-right">Actions</th>@endcanany
         </tr>
     </thead>
     <tbody>
@@ -39,12 +39,11 @@
                 </td>
                 <td>{{ $entry->remarks }}</td>
                 <td>{{ $entry->creator->name ?? '-' }}</td>
-                @canany(['msfl_prod_entry.edit', 'msfl_prod_entry.delete'])
+                @canany([\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY, 'msfl_prod_entry.delete'])
                     <td class="text-right">
-                        @can('msfl_prod_entry.edit')
-                            @if($entry->kind === 'production')
-                                <a href="{{ route('msfl.production.entries.edit', ['stage' => $entry->stage, 'entry' => $entry]) }}" class="btn-custom ui-act ui-act-edit" title="Edit"><i class="fa-solid fa-pen-to-square"></i></a>
-                            @endif
+                        @can(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY)
+                            {{-- Production entries: the stage's edit page; QC / Rework entries: their own. --}}
+                            <a href="{{ $entry->kind === 'production' ? route('msfl.production.entries.edit', ['stage' => $entry->stage, 'entry' => $entry]) : route('msfl.production.' . $entry->kind . '.edit', $entry) }}" class="btn-custom ui-act ui-act-edit" title="Edit"><i class="fa-solid fa-pen-to-square"></i></a>
                         @endcan
                         @can('msfl_prod_entry.delete')
                             <button type="button" class="btn-custom ui-act ui-act-delete" data-toggle="modal" data-target="#deleteEntryModal"

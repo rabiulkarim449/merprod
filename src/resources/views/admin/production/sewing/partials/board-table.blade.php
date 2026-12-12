@@ -6,7 +6,11 @@
     $print = $print ?? false;
     $totals = $board['totals'];
     $n = 0;
-    $actions = ! $print && auth()->user()?->can('msfl_prod_entry.add');
+    $canAdd = ! $print && auth()->user()?->can('msfl_prod_entry.add');
+    // Edit (permission Production Edit): the row's entries of the day, each with its Edit button.
+    $canEdit = ! $print && auth()->user()?->can(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY);
+    $actions = $canAdd || $canEdit;
+    $day = isset($date) ? $date->toDateString() : now()->toDateString();
     $cols = 16 + count($slots) + 10 + ($actions ? 1 : 0);
 @endphp
 <table class="{{ $print ? 'report-table' : 'table table-bordered table-sm align-middle sew-board' }}">
@@ -33,7 +37,7 @@
                     <td colspan="{{ $cols - 2 - ($actions ? 1 : 0) }}" class="text-center small">No Production Running</td>
                     @if($actions)
                         <td class="text-center text-nowrap">
-                            <button type="button" class="btn-custom ui-act ui-act-line-input" data-sew-modal="input" data-line="{{ $row['line']->id }}" title="Line Input"><i class="fa-solid fa-arrow-right-to-bracket"></i></button>
+                            @if($canAdd)<button type="button" class="btn-custom ui-act ui-act-line-input" data-sew-modal="input" data-line="{{ $row['line']->id }}" title="Line Input"><i class="fa-solid fa-arrow-right-to-bracket"></i></button>@endif
                         </td>
                     @endif
                 </tr>
@@ -88,8 +92,13 @@
                 <td class="text-right"><strong class="{{ $row['efficiency'] >= 60 ? 'text-success' : 'text-danger' }}">{{ number_format($row['efficiency'], 2) }}%</strong></td>
                 @if($actions)
                     <td class="text-center text-nowrap">
-                        <button type="button" class="btn-custom ui-act ui-act-line-input" data-sew-modal="input" data-line="{{ $row['line']->id }}" data-po="{{ $po->id }}" title="Line Input"><i class="fa-solid fa-arrow-right-to-bracket"></i></button>
-                        <button type="button" class="btn-custom ui-act ui-act-hourly-output" data-sew-modal="hourly" data-line="{{ $row['line']->id }}" data-po="{{ $po->id }}" title="Hourly Output"><i class="fa-solid fa-clock"></i></button>
+                        @if($canAdd)
+                            <button type="button" class="btn-custom ui-act ui-act-line-input" data-sew-modal="input" data-line="{{ $row['line']->id }}" data-po="{{ $po->id }}" title="Line Input"><i class="fa-solid fa-arrow-right-to-bracket"></i></button>
+                            <button type="button" class="btn-custom ui-act ui-act-hourly-output" data-sew-modal="hourly" data-line="{{ $row['line']->id }}" data-po="{{ $po->id }}" title="Hourly Output"><i class="fa-solid fa-clock"></i></button>
+                        @endif
+                        @if($canEdit)
+                            <a href="{{ route('msfl.production.sewing.entries', ['order_po_id' => $po->id, 'from' => $day, 'to' => $day]) }}" class="btn-custom ui-act ui-act-edit" title="Edit this day's entries"><i class="fa-solid fa-pen-to-square"></i></a>
+                        @endif
                     </td>
                 @endif
             </tr>

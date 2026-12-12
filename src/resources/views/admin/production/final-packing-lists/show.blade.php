@@ -18,7 +18,7 @@
                 <div>
                     @include('merchandising-sfl::admin.partials.print-button')
                     @if($fpl->isEditable())
-                        @can('msfl_final_packing_list.edit')<a href="{{ route('msfl.production.final-packing-lists.edit', $fpl) }}" class="btn btn-sm ui-act ui-act-edit" title="Edit"><i class="fa-solid fa-pen-to-square"></i> Edit</a>@endcan
+                        @can(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY)<a href="{{ route('msfl.production.final-packing-lists.edit', $fpl) }}" class="btn btn-sm ui-act ui-act-edit" title="Edit"><i class="fa-solid fa-pen-to-square"></i> Edit</a>@endcan
                     @else
                         @can('msfl_final_packing_list.approve')
                             <form method="POST" action="{{ route('msfl.production.final-packing-lists.reopen', $fpl) }}" class="d-inline" onsubmit="return confirm('Re-open? Figures become live from production again.');">

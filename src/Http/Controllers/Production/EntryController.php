@@ -220,7 +220,7 @@ class EntryController extends Controller
      */
     public function edit(string $stage, Entry $entry): View
     {
-        $this->authorize('msfl_prod_entry.edit');
+        $this->authorize(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY); // permission Production Edit
         abort_unless($entry->stage === $stage, 404);
 
         $entry->load(['orderPo.order.buyer', 'orderPo.style', 'orderPo.color', 'size', 'line', 'defects']);
@@ -232,6 +232,8 @@ class EntryController extends Controller
             'entry' => $entry,
             'split' => $split,
             'isQc' => $stage === 'final_qc',
+            // Sewing hourly output: Inspected / Defect / Output like the Hourly Output form (Defect = rework).
+            'isSewing' => $stage === 'sewing',
             'garmentParts' => Lookups::garmentParts(),
             'machines' => ProductionFlow::machines(),
         ]);
@@ -239,14 +241,16 @@ class EntryController extends Controller
 
     public function update(Request $request, string $stage, Entry $entry): RedirectResponse
     {
-        $this->authorize('msfl_prod_entry.edit');
+        $this->authorize(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY); // permission Production Edit
         abort_unless($entry->stage === $stage, 404);
 
         $isQc = $stage === 'final_qc';
+        $isSewing = $stage === 'sewing';
 
         $data = $request->validate([
             'entry_date' => ['required', 'date', 'before_or_equal:today'],
             'input_qty' => ['nullable', 'integer', 'min:0'],
+            'inspected' => ['nullable', 'integer', 'min:0'],
             'pass_qty' => ['nullable', 'integer', 'min:0'],
             'rework_qty' => ['nullable', 'integer', 'min:0'],
             'reject_qty' => ['nullable', 'integer', 'min:0'],
@@ -260,10 +264,18 @@ class EntryController extends Controller
             'defects.*.qty' => ['nullable', 'integer', 'min:0'],
         ]);
 
+        // Sewing: Defect = Inspected − Output, kept as rework (stays in the line until it passes).
+        $sewDefect = 0;
+        if ($isSewing && ($data['inspected'] ?? null) !== null) {
+            if ((int) ($data['pass_qty'] ?? 0) > (int) $data['inspected']) {
+                throw ValidationException::withMessages(['pass_qty' => 'Output ' . (int) ($data['pass_qty'] ?? 0) . " can't be more than inspected " . (int) $data['inspected'] . '.']);
+            }
+            $sewDefect = (int) $data['inspected'] - (int) ($data['pass_qty'] ?? 0);
+        }
         $qty = [
             'input_qty' => (int) ($data['input_qty'] ?? 0),
             'pass_qty' => (int) ($data['pass_qty'] ?? 0),
-            'rework_qty' => $isQc ? (int) ($data['rework_qty'] ?? 0) : 0,
+            'rework_qty' => $isQc ? (int) ($data['rework_qty'] ?? 0) : $sewDefect,
             'reject_qty' => $isQc ? (int) ($data['reject_qty'] ?? 0) : 0,
         ];
         $defects = $isQc
@@ -275,17 +287,20 @@ class EntryController extends Controller
 
         DB::transaction(function () use ($entry, $stage, $qty, $defects, $data) {
             $po = $entry->orderPo()->with('order')->lockForUpdate()->first();
-            // Would removing this entry's old values break a later entry? If so, changing them would too.
-            if ($error = $this->flow->deleteBlocked($entry)) {
-                throw ValidationException::withMessages(['input_qty' => $error]);
-            }
             $errors = $this->flow->validate($po, $stage, $qty, $entry->id, $entry->part_name, $entry->size_id);
-            $errors += $this->flow->defectErrors($defects, $qty);
+            // Defect rows: Buyer QC only (sewing's Defect has none, like the Hourly Output form).
+            if ($stage === 'final_qc') {
+                $errors += $this->flow->defectErrors($defects, $qty);
+            }
             if ($errors) {
                 throw ValidationException::withMessages($errors);
             }
 
             $entry->update($qty + ['entry_date' => $data['entry_date'], 'remarks' => $data['remarks'] ?? null]);
+            // With the new figures: does what later entries / the next stage already took still fit? (rolled back if not)
+            if ($error = $this->flow->editBlocked($entry->fresh())) {
+                throw ValidationException::withMessages(['pass_qty' => $error]);
+            }
             $entry->defects()->delete();
             foreach ($defects as $d) {
                 $entry->defects()->create([

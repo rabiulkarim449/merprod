@@ -335,10 +335,27 @@ class ProductionFlow
         return null;
     }
 
-    private function deleteBlockedFor(Entry $entry, ?int $sizeId): ?string
+    /**
+     * After an entry was changed (call inside the transaction, once the new figures are saved): why the
+     * new figures don't fit what later entries / the next stage already took, or null. Unlike
+     * deleteBlocked() the entry stays in — lowering an output is fine as long as what moved on still fits.
+     */
+    public function editBlocked(Entry $entry): ?string
+    {
+        foreach (array_unique([$entry->size_id, null]) as $sizeId) {
+            if ($error = $this->deleteBlockedFor($entry, $sizeId, false)) {
+                return $error;
+            }
+        }
+
+        return null;
+    }
+
+    /** $without: check the stage without the entry (delete); false = with its current figures (edit). */
+    private function deleteBlockedFor(Entry $entry, ?int $sizeId, bool $without = true): ?string
     {
         $po = $entry->orderPo;
-        $after = $this->summary($po, $entry->id, $sizeId);
+        $after = $this->summary($po, $without ? $entry->id : null, $sizeId);
         $row = in_array($entry->stage, self::PART_STAGES, true) ? $this->partRow($after, $entry->stage, (string) $entry->part_name) : $after[$entry->stage];
         // Later entries of this stage passed / rejected pieces this one brought in (e.g. rework after a QC).
         if ($row['pass'] + $row['reject'] + $row['wip'] > $row['input']) {
@@ -347,14 +364,16 @@ class ProductionFlow
         // Cutting and embroidery share the cutting balance: what left it can't exceed what was cut.
         if ($entry->stage === 'cutting' || in_array($entry->stage, self::PART_STAGES, true)) {
             if ($this->takenFromCutting($after) > (int) $after['cutting']['pass']) {
-                return 'Sewing has already taken these pieces from cutting — delete its input first.';
+                return $without ? 'Sewing has already taken these pieces from cutting — delete its input first.'
+                    : 'Sewing / embroidery have already taken ' . $this->takenFromCutting($after) . ' pcs from cutting — it can\'t go below that.';
             }
 
             return null;
         }
         $next = $this->next($po, $entry->stage);
         if (($next ? $after[$next]['input'] : 0) > $after[$entry->stage]['pass']) {
-            return self::label($next) . ' has already taken in these pieces — delete its entries first.';
+            return $without ? self::label($next) . ' has already taken in these pieces — delete its entries first.'
+                : self::label($next) . ' has already taken in ' . $after[$next]['input'] . ' pcs' . ($sizeId ? '' : ' (all sizes)') . ' — ' . self::label($entry->stage) . ' output can\'t go below that (it would be ' . $after[$entry->stage]['pass'] . ').';
         }
 
         return null;

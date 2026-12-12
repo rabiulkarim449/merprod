@@ -166,7 +166,7 @@ Route::middleware($route['middleware'] ?? ['web', 'auth'])
             Route::get('status', [StatusController::class, 'index'])->name('status.index')->middleware(HideBuyers::class);
             Route::get('status/{po}', [StatusController::class, 'show'])->name('status.show')->middleware(HideBuyers::class);
 
-            Route::resource('requisitions', FabricRequisitionController::class)->only(['index', 'create', 'store', 'show']);
+            Route::resource('requisitions', FabricRequisitionController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update']);
             Route::resource('cuttings', CuttingController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
 
             // Final Packing List (buyer PO, after floor packing → buyer approval)
@@ -180,6 +180,8 @@ Route::middleware($route['middleware'] ?? ['web', 'auth'])
                     Route::get('/', [QcReworkController::class, 'index'])->defaults('kind', $kind)->name('index');
                     Route::get('create', [QcReworkController::class, 'create'])->defaults('kind', $kind)->name('create');
                     Route::post('/', [QcReworkController::class, 'store'])->defaults('kind', $kind)->name('store');
+                    Route::get('{entry}/edit', [QcReworkController::class, 'edit'])->defaults('kind', $kind)->whereNumber('entry')->name('edit');
+                    Route::put('{entry}', [QcReworkController::class, 'update'])->defaults('kind', $kind)->whereNumber('entry')->name('update');
                     Route::delete('{entry}', [QcReworkController::class, 'destroy'])->defaults('kind', $kind)->whereNumber('entry')->name('destroy');
                 });
             }
