@@ -18,9 +18,11 @@
     .hb-table input[type=number]::-webkit-inner-spin-button { opacity: .4; }
     /* Full screen */
     .hb-fs-bar { display: none; }
-    #hbFull.hb-fs-on { position: fixed; inset: 0; z-index: 2000; background: #fff; overflow: auto; padding: 10px 16px 20px; }
-    #hbFull.hb-fs-on .hb-fs-bar { display: flex; justify-content: space-between; align-items: center; position: sticky; top: -10px; z-index: 5;
-        background: #173449; color: #fff; margin: -10px -16px 8px; padding: 6px 16px; }
+    #hbFull.hb-fs-on { position: fixed; inset: 0; z-index: 2000; background: #fff; overflow: hidden; display: flex; flex-direction: column; }
+    #hbFull.hb-fs-on .hb-fs-bar { display: flex; flex: 0 0 auto; justify-content: space-between; align-items: center; background: #173449; color: #fff; padding: 6px 16px; }
+    #hbFull.hb-fs-on .hb-fit-box { flex: 1 1 auto; overflow: hidden; padding: 6px 10px; min-height: 0; }
+    #hbFull.hb-fs-on #hbFit { transform-origin: top left; }
+    #hbFull.hb-fs-on .hb-table { margin-bottom: 8px; }
     #hbFull .hb-fs-company { font-weight: 700; font-size: 1.1rem; }
     #hbFull .hb-fs-right { display: flex; align-items: center; gap: 14px; }
     #hbFull .hb-fs-date { font-weight: 600; }

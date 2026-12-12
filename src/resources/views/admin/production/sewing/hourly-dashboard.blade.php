@@ -44,6 +44,7 @@
                     <button type="button" class="btn btn-sm btn-light" id="hbFsClose" title="Exit full screen (Esc)"><i class="fa-solid fa-compress"></i> Exit</button>
                 </div>
             </div>
+            <div class="hb-fit-box"><div id="hbFit">
             <div class="hb-sheet-title">Hourly Sewing Production Performance</div>
 
             <form method="POST" action="{{ route('msfl.production.hourly-board.save') }}" id="hbForm">
@@ -70,6 +71,7 @@
                     <div class="text-right hb-save-bar"><button type="submit" class="btn btn-sm btn-success"><i class="fa-solid fa-floppy-disk"></i> Save</button></div>
                 @endif
             </form>
+            </div></div>{{-- #hbFit --}}
             </div>{{-- #hbFull --}}
 
             <p class="small text-muted mb-0 mt-2">
@@ -100,9 +102,30 @@
         // Full screen: the sheet alone on the whole screen (Fullscreen API; a fixed overlay where it is not allowed).
         var full = document.getElementById('hbFull');
         var KEY = 'msflHourlyBoardFs';
+        var fitBox = full.querySelector('.hb-fit-box');
+        var fit = document.getElementById('hbFit');
+        // Full screen never scrolls: the sheet is scaled down to fit the screen (width used in full).
+        function fitSheet() {
+            fit.style.transform = ''; fit.style.width = '';
+            if (!full.classList.contains('hb-fs-on')) return;
+            var cs = getComputedStyle(fitBox);
+            var boxW = fitBox.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+            var boxH = fitBox.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+            if (!boxW || !boxH) return;
+            fit.style.width = boxW + 'px';
+            var scale = Math.min(1, boxH / fit.scrollHeight);
+            for (var i = 0; i < 3 && scale < 1; i++) {   // wider at a smaller scale → rows wrap less → re-measure
+                fit.style.width = (boxW / scale) + 'px';
+                scale = Math.min(1, boxH / fit.scrollHeight, boxW / (boxW / scale));
+            }
+            fit.style.width = (boxW / scale) + 'px';
+            fit.style.transform = 'scale(' + scale + ')';
+        }
+        window.addEventListener('resize', fitSheet);
         function setFs(on) {
             full.classList.toggle('hb-fs-on', on);
             document.body.classList.toggle('hb-fs-body', on);
+            fitSheet(); setTimeout(fitSheet, 300);
             try { on ? sessionStorage.setItem(KEY, '1') : sessionStorage.removeItem(KEY); } catch (e) {}
         }
         function openFs() {
@@ -115,7 +138,7 @@
         }
         document.getElementById('hbFsOpen').addEventListener('click', openFs);
         document.getElementById('hbFsClose').addEventListener('click', closeFs);
-        document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && full.classList.contains('hb-fs-on')) setFs(false); });
+        document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && full.classList.contains('hb-fs-on')) setFs(false); else setTimeout(fitSheet, 100); });
         document.addEventListener('keydown', function (e) {
             var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '');
             if (e.key === 'Escape' && full.classList.contains('hb-fs-on')) closeFs();
