@@ -190,6 +190,11 @@ Route::middleware($route['middleware'] ?? ['web', 'auth'])
             Route::get('sewing/hourly-report', [SewingController::class, 'hourlyReport'])->name('hourly-report.index')->middleware(HideBuyers::class);
             Route::get('sewing/hourly-report/print', [SewingController::class, 'hourlyReport'])->name('hourly-report.print')->middleware(HideBuyers::class);
 
+            // Hourly Sewing Production Dashboard (the factory's Excel board, per line × PO).
+            Route::get('sewing/hourly-board', [\ME\MerchandisingSfl\Http\Controllers\Production\HourlyDashboardController::class, 'index'])->name('hourly-board.index')->middleware(HideBuyers::class);
+            Route::post('sewing/hourly-board', [\ME\MerchandisingSfl\Http\Controllers\Production\HourlyDashboardController::class, 'save'])->name('hourly-board.save');
+            Route::get('sewing/hourly-board/print', [\ME\MerchandisingSfl\Http\Controllers\Production\HourlyDashboardController::class, 'print'])->name('hourly-board.print')->middleware(HideBuyers::class);
+
             // Sewing, line by line: board (Daily Production), line input, hourly output.
             // Registered before {stage} so production/sewing opens the board.
             Route::prefix('sewing')->name('sewing.')->group(function () {

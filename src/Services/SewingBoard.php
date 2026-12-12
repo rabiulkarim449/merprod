@@ -16,7 +16,7 @@ use ME\MerchandisingSfl\Support\Lookups;
  * plan (target, hours, SMV, operators, helpers), hourly output / reject /
  * rework, today / previous / grand output, DHU and efficiency.
  *
- *   DHU %        = output ÷ inspected × 100, inspected = output + defect (rework) + reject — as the factory asked
+ *   DHU %        = defect ÷ inspected × 100, defect = rework + reject, inspected = output + defect — as the factory asked
  *   Work min     = (operators + helpers) × working hours × 60
  *   Produced min = today's output × SMV
  *   Efficiency % = produced min ÷ work min × 100
@@ -133,7 +133,7 @@ class SewingBoard
         foreach ($hours as $h => $c) {
             $hourEff[$h] = $manpower > 0 ? round($c['out'] * $smv / ($manpower * 60) * 100, 2) : 0;
             $checked = $c['out'] + $c['rej'] + $c['rw'];
-            $hourDhu[$h] = $checked > 0 ? round($c['out'] / $checked * 100, 2) : 0;
+            $hourDhu[$h] = $checked > 0 ? round(($c['rej'] + $c['rw']) / $checked * 100, 2) : 0; // defect ÷ inspected
         }
 
         return [
@@ -152,7 +152,7 @@ class SewingBoard
             'out' => $out,
             'rej' => $rej,
             'rw' => $rw,
-            'dhu' => ($out + $rej + $rw) > 0 ? round($out / ($out + $rej + $rw) * 100, 2) : 0, // output ÷ inspected
+            'dhu' => ($out + $rej + $rw) > 0 ? round(($rej + $rw) / ($out + $rej + $rw) * 100, 2) : 0, // defect ÷ inspected
             'previous' => $prev,
             'grand' => $prev + $out,
             'balance' => max(0, $poCut - $poSewn), // style · color total cut − sewn on all lines
@@ -193,7 +193,7 @@ class SewingBoard
             $hourEff[$h] = $hourMin > 0 ? round($worked->sum(fn ($r) => $r['hours'][$h]['out'] * $r['smv']) / $hourMin * 100, 2) : 0;
             $bad = $worked->sum(fn ($r) => $r['hours'][$h]['rej'] + $r['hours'][$h]['rw']);
             $checked = $worked->sum(fn ($r) => $r['hours'][$h]['out']) + $bad;
-            $hourDhu[$h] = $checked > 0 ? round(($checked - $bad) / $checked * 100, 2) : 0; // output ÷ inspected
+            $hourDhu[$h] = $checked > 0 ? round($bad / $checked * 100, 2) : 0; // defect ÷ inspected
         }
         $sum = fn ($k) => $rows->sum($k);
         $checked = $sum('out') + $sum('rej') + $sum('rw');
@@ -210,7 +210,7 @@ class SewingBoard
             'out' => (int) $sum('out'),
             'rej' => (int) $sum('rej'),
             'rw' => (int) $sum('rw'),
-            'dhu' => $checked > 0 ? round($sum('out') / $checked * 100, 2) : 0, // output ÷ inspected
+            'dhu' => $checked > 0 ? round(($sum('rej') + $sum('rw')) / $checked * 100, 2) : 0, // defect ÷ inspected
             'previous' => (int) $sum('previous'),
             'grand' => (int) $sum('grand'),
             'work_min' => (int) $sum('work_min'),

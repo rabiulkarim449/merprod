@@ -74,7 +74,6 @@
                     <td class="text-center {{ $cell && $perHour && $cell['out'] < $perHour ? 'sew-low' : '' }}">
                         @if($cell)
                             <strong>{{ $cell['out'] }}</strong>
-                            @if($cell['rej'] || $cell['rw'])<br><small class="text-danger">R{{ $cell['rej'] }} / W{{ $cell['rw'] }}</small>@endif
                         @else
                             <span class="text-muted">–</span>
                         @endif

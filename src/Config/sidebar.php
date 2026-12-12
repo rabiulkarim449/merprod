@@ -105,6 +105,7 @@ return [
                 ['title' => 'Cutting', 'icon' => 'fa-solid fa-scissors', 'icon_color' => 'text-primary', 'permission' => 'msfl_prod_cutting', 'route' => "$base/production/cuttings"],
                 ['title' => 'Embroidery', 'icon' => 'fa-solid fa-spa', 'icon_color' => 'text-primary', 'permission' => 'msfl_prod_entry', 'route' => "$base/production/embroidery"],
                 ['title' => 'Sewing', 'icon' => 'fa-solid fa-shirt', 'icon_color' => 'text-primary', 'permission' => 'msfl_prod_entry', 'route' => "$base/production/sewing"],
+                ['title' => 'Hourly Sewing Dashboard', 'icon' => 'fa-solid fa-table-cells', 'icon_color' => 'text-primary', 'permission' => 'msfl_prod_entry', 'route' => "$base/production/sewing/hourly-board"],
                 ['title' => 'Washing', 'icon' => 'fa-solid fa-soap', 'icon_color' => 'text-primary', 'permission' => 'msfl_prod_entry', 'route' => "$base/production/washing"],
                 ['title' => 'Finishing', 'icon' => 'fa-solid fa-wand-magic-sparkles', 'icon_color' => 'text-primary', 'permission' => 'msfl_prod_entry', 'route' => "$base/production/finishing"],
                 ['title' => 'Buyer QC', 'icon' => 'fa-solid fa-clipboard-check', 'icon_color' => 'text-primary', 'permission' => 'msfl_prod_entry', 'route' => "$base/production/final_qc"],
