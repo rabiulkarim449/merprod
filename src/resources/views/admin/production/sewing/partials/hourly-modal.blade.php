@@ -1,10 +1,12 @@
 {{--
-    Hourly Output modal: one hour's output / reject / rework per size + the line's day plan.
+    Hourly Output modal: one hour's Inspected / Defect / Output per size + the line's day plan.
+    Defect = Inspected − Output (filled by itself), saved as rework_qty: defect pieces stay in the line until they pass.
     props: date, pos, lines, sizeRows, sizeNames, plans (line|po => plan of the date), defaults (po => line => plan), slots, breakHour, selectedHour
 --}}
 @php $mine = old('_modal') === 'hourly'; @endphp
 <div class="modal fade" id="sewHourlyModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
+    {{-- Wide, but never wider than the screen; the modal is moved to <body> (script below) so it sits above the sidebar. --}}
+    <div class="modal-dialog modal-xl" style="max-width:min(1200px, 96vw);">
         <div class="modal-content">
             <form method="POST" action="{{ route('msfl.production.sewing.hourly.store') }}" id="sewHourlyForm">
                 @csrf
@@ -41,12 +43,12 @@
                     </div>
                     <p class="small text-muted mt-n2 mb-2" id="sewHourlyNote"></p>
                     <table class="table table-bordered table-sm align-middle mb-2">
-                        <thead><tr><th style="width:90px">Size</th><th>In the line</th><th style="width:130px">Output</th><th style="width:130px">Reject</th><th style="width:130px">Rework</th></tr></thead>
+                        <thead><tr><th style="width:90px">Size</th><th>In the line</th><th style="width:130px">Inspected</th><th style="width:130px">Defect <small class="text-muted">(auto)</small></th><th style="width:130px">Output</th></tr></thead>
                         <tbody id="sewHourlySizeRows"></tbody>
                         <tfoot><tr><td colspan="2" class="text-right"><strong>Total</strong></td>
-                            <td><strong data-total="pass_qty">0</strong></td><td><strong data-total="reject_qty" class="text-danger">0</strong></td><td><strong data-total="rework_qty">0</strong></td></tr></tfoot>
+                            <td><strong data-total="inspected">0</strong></td><td><strong data-total="rework_qty" class="text-danger">0</strong></td><td><strong data-total="pass_qty">0</strong></td></tr></tfoot>
                     </table>
-                    <p class="small text-muted mb-2">Rework stays in the line until it passes (enter it as output in a later hour). Leave the sizes empty to save only the line plan.</p>
+                    <p class="small text-muted mb-2">Defect = Inspected − Output (fills itself). Defect pieces stay in the line as rework until they pass — enter them as output in a later hour. Leave the sizes empty to save only the line plan.</p>
                     <input type="text" name="remarks" class="form-control form-control-sm" placeholder="Remarks" value="{{ $mine ? old('remarks') : '' }}">
                 </div>
                 <div class="modal-footer">
@@ -60,11 +62,15 @@
 </div>
 @include('merchandising-sfl::admin.production.sewing.partials.size-script', [
     'prefix' => 'sewHourly', 'mine' => $mine,
-    'fields' => ['pass_qty' => 'Output', 'reject_qty' => 'Reject', 'rework_qty' => 'Rework'],
+    'fields' => ['inspected' => 'Inspected', 'rework_qty' => 'Defect', 'pass_qty' => 'Output'],
+    // Defect (rework_qty) = Inspected − Output, read-only.
+    'computed' => ['rework_qty' => ['inspected', 'pass_qty']],
     'info' => "return 'In the line (WIP): <strong>' + r.wip + '</strong> · Sewn so far: ' + r.pass + ' · Order: ' + r.ordered;",
 ])
 @push('js')
 <script>
+// Inside the page wrapper the modal sits under the left sidebar; as a child of <body> it covers the whole screen.
+$('#sewHourlyModal').appendTo('body');
 (function () {
     // Plan: this line's saved plan of the day, else defaults (Bulletin → style SMV → line figures).
     const plans = @json($plans);

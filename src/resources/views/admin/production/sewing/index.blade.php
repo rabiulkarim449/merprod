@@ -41,7 +41,7 @@
                 @include('merchandising-sfl::admin.production.sewing.partials.board-table', ['board' => $board, 'slots' => $slots, 'breakHour' => $breakHour])
             </div>
             <p class="small text-muted mb-0">
-                Hourly cell: output (R = reject, W = rework). Red cell = below the hourly target. DHU = (reject + rework) ÷ checked × 100 ·
+                Hourly cell: output (R = reject, W = rework). Red cell = below the hourly target. DHU = output ÷ inspected × 100 (inspected = output + defect) ·
                 Work Min = manpower × hours × 60 · Prod Min = output × SMV · Efficiency = Prod Min ÷ Work Min.
                 Balance = style · color total cut − sewn so far on all lines.
             </p>

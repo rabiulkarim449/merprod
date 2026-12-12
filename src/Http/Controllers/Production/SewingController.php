@@ -153,6 +153,7 @@ class SewingController extends Controller
             'operators' => ['required', 'integer', 'min:0'],
             'helpers' => ['required', 'integer', 'min:0'],
             'sizes' => ['required', 'array'],
+            'sizes.*.inspected' => ['nullable', 'integer', 'min:0'],
             'sizes.*.pass_qty' => ['nullable', 'integer', 'min:0'],
             'sizes.*.reject_qty' => ['nullable', 'integer', 'min:0'],
             'sizes.*.rework_qty' => ['nullable', 'integer', 'min:0'],
@@ -160,6 +161,17 @@ class SewingController extends Controller
         ]);
 
         $po = OrderPo::with('order', 'sizes')->findOrFail($data['order_po_id']);
+        // Form: Inspected / Defect / Output — Defect = Inspected − Output, kept as rework (stays in the line until it passes).
+        $names = \ME\MerchandisingSfl\Models\Size::query()->pluck('name', 'id');
+        foreach ($data['sizes'] as $sizeId => $row) {
+            if (($row['inspected'] ?? null) === null || $row['inspected'] === '') {
+                continue;
+            }
+            if ((int) ($row['pass_qty'] ?? 0) > (int) $row['inspected']) {
+                throw ValidationException::withMessages(["sizes.{$sizeId}" => 'Size ' . ($names[$sizeId] ?? $sizeId) . ': output ' . (int) $row['pass_qty'] . " can't be more than inspected " . (int) $row['inspected'] . '.']);
+            }
+            $data['sizes'][$sizeId]['rework_qty'] = (int) $row['inspected'] - (int) ($row['pass_qty'] ?? 0);
+        }
         $lines = $this->sizeLines($po, $data['sizes'], ['pass_qty', 'reject_qty', 'rework_qty']);
 
         $saved = DB::transaction(function () use ($po, $lines, $data) {

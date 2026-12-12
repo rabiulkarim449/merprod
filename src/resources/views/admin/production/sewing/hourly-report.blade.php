@@ -37,7 +37,7 @@
                 @include('merchandising-sfl::admin.production.sewing.partials.hourly-table')
             </div>
             <p class="small text-muted mb-0 mt-2">
-                Efficiency (per hour) = output × SMV ÷ (man power × 60) × 100 · DHU = (reject + rework) ÷ checked × 100 ·
+                Efficiency (per hour) = output × SMV ÷ (man power × 60) × 100 · DHU = output ÷ inspected × 100 (inspected = output + defect) ·
                 Target Eff % = the line's Efficiency % from Planning → Setup → Lines · Running Day = days the line has worked on this style · Red = below hourly target.
                 Entries are made on the <a href="{{ route('msfl.production.sewing.index') }}">Sewing board</a>.
             </p>
