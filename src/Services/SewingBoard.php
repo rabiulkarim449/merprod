@@ -21,7 +21,7 @@ use ME\MerchandisingSfl\Support\Lookups;
  *   Produced min = today's output × SMV
  *   Efficiency % = produced min ÷ work min × 100
  *   Hourly       = the same per hour slot (an hour's work min = manpower × 60)
- *   Target eff % = target × SMV ÷ work min × 100
+ *   Target eff % = the line's Efficiency % (Planning → Setup → Lines) — for now; it was target × SMV ÷ work min × 100
  *   Running day  = days the line has had sewing entries for the PO, up to this day
  *   Balance      = the PO's (style · color) total cut to date − sewn on every line to date
  *
@@ -162,11 +162,22 @@ class SewingBoard
             'efficiency' => $workMin > 0 ? round($prodMin / $workMin * 100, 2) : 0,
             'hour_eff' => $hourEff,
             'hour_dhu' => $hourDhu,
-            'target_eff' => $workMin > 0 ? round((int) ($plan->target ?? 0) * $smv / $workMin * 100, 2) : 0,
+            'target_eff' => round((float) $line->efficiency_percent, 2), // the line's planning efficiency
             'input_start' => $life?->first_in ? Carbon::parse($life->first_in) : null,
             'running_day' => (int) ($life->days ?? 0),
             'remarks' => $plan->remarks ?? null,
         ];
+    }
+
+    private function weightedTargetEff(Collection $rows): float
+    {
+        foreach (['work_min', 'manpower'] as $weight) {
+            if (($w = $rows->sum($weight)) > 0) {
+                return round($rows->sum(fn ($r) => $r['target_eff'] * $r[$weight]) / $w, 2);
+            }
+        }
+
+        return round((float) $rows->avg('target_eff'), 2);
     }
 
     private function totals(Collection $rows): array
@@ -207,7 +218,8 @@ class SewingBoard
             'efficiency' => $sum('work_min') > 0 ? round($sum('prod_min') / $sum('work_min') * 100, 2) : 0,
             'hour_eff' => $hourEff,
             'hour_dhu' => $hourDhu,
-            'target_eff' => $sum('work_min') > 0 ? round($rows->sum(fn ($r) => $r['target'] * $r['smv']) / $sum('work_min') * 100, 2) : 0,
+            // Lines' planning efficiency, weighted by their work minutes (else manpower, else a plain average).
+            'target_eff' => $this->weightedTargetEff($rows),
             'smv' => $sum('out') > 0 ? round($rows->sum(fn ($r) => $r['out'] * $r['smv']) / $sum('out'), 2) : round((float) $rows->avg('smv'), 2),
             'hourly_target' => (int) $rows->sum(fn ($r) => $r['working_hours'] > 0 ? (int) round($r['target'] / $r['working_hours']) : 0),
         ];
