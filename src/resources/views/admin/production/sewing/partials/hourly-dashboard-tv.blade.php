@@ -15,16 +15,16 @@
     @forelse($blocks as $b)
         @php
             $ach = $b['achievement'];
-            $achClass = $ach === null ? '' : ($ach >= 100 ? 'tv-ach-good' : ($ach >= 80 ? 'tv-ach-mid' : 'tv-ach-bad'));
+            // Badge colour follows the percent: ≥ 100 green · 80–99.9 light green · 50–79.9 amber · < 50 red.
+            $achClass = match (true) {
+                $ach === null => '',
+                $ach >= 100 => 'tv-ach-good',
+                $ach >= 80 => 'tv-ach-near',
+                $ach >= 50 => 'tv-ach-mid',
+                default => 'tv-ach-bad',
+            };
             $notes = collect($b['hours'])->filter(fn ($r) => filled($r['cells']['recovery'] ?? null) || filled($r['cells']['owner_due'] ?? null));
-            $info = [
-                'Buyer' => $b['buyer'], 'Style' => $b['style'],
-                'Color' => $b['color'], 'Order Qty' => $num($b['order_qty']),
-                'Product' => $b['product'],
-                'PO' => trim(($b['po_no'] ?? '') . ($b['order_no'] ? ' · ' . $b['order_no'] : '')),
-                'Operators' => $b['operators'] ? $b['operators'] . ($b['helpers'] ? ' + ' . $b['helpers'] . ' helper' : '') : null, 'Input date' => $b['input_date']?->format('d-M-y'),
-                'Line Chief' => $b['line_chief'], 'Supervisor' => $b['supervisor'],
-            ];
+            $dash = fn ($v) => filled($v) ? $v : '—';
         @endphp
         <section class="tv-panel">
             <header class="tv-head">
@@ -34,11 +34,24 @@
                     <span class="tv-ach-value">{{ $ach !== null ? $ach . '%' : '—' }}</span>
                 </div>
             </header>
-            <dl class="tv-info">
-                @foreach($info as $label => $value)
-                    <div><dt>{{ $label }}</dt><dd title="{{ $value }}">{{ filled($value) ? $value : '—' }}</dd></div>
-                @endforeach
-            </dl>
+            <div class="tv-info">
+                <div class="tv-info-top">
+                    <div class="tv-buyer" title="Buyer: {{ $b['buyer'] }}">{{ $dash($b['buyer']) }}</div>
+                    <div class="tv-po" title="PO {{ $b['po_no'] }} · {{ $b['order_no'] }}">
+                        <span class="tv-k">PO</span><strong>{{ $dash($b['po_no']) }}</strong>@if($b['order_no'])<em>{{ $b['order_no'] }}</em>@endif
+                    </div>
+                </div>
+                <div class="tv-specs">
+                    <div><span class="tv-k">Style</span><strong title="{{ $b['style'] }}">{{ $dash($b['style']) }}</strong></div>
+                    <div><span class="tv-k">Color</span><strong title="{{ $b['color'] }}">{{ $dash($b['color']) }}</strong></div>
+                    <div><span class="tv-k">Order Qty</span><strong>{{ $num($b['order_qty']) ?: '—' }}</strong></div>
+                    <div><span class="tv-k">Product</span><strong title="{{ $b['product'] }}">{{ $dash($b['product']) }}</strong></div>
+                    <div><span class="tv-k">Operators</span><strong>{{ $b['operators'] ?: '—' }}@if($b['helpers'])<small> + {{ $b['helpers'] }} helper</small>@endif</strong></div>
+                    <div><span class="tv-k">Input Date</span><strong>{{ $b['input_date']?->format('d-M-y') ?? '—' }}</strong></div>
+                    <div class="tv-span-2"><span class="tv-k">Line Chief</span><strong title="{{ $b['line_chief'] }}">{{ $dash($b['line_chief']) }}</strong></div>
+                    <div class="tv-span-1"><span class="tv-k">Supervisor</span><strong title="{{ $b['supervisor'] }}">{{ $dash($b['supervisor']) }}</strong></div>
+                </div>
+            </div>
             <table class="tv-table">
                 <colgroup>
                     <col style="width:12%"><col style="width:10.5%"><col style="width:11%"><col style="width:11%"><col style="width:12.5%">
@@ -75,14 +88,24 @@
                     </tr>
                 </tfoot>
             </table>
+            {{-- Fills the rest of the panel, so the three panels end at the same height. --}}
+            <div class="tv-notes-box">
             @if($notes->isNotEmpty())
-                <ul class="tv-notes">
-                    @foreach($notes as $h => $row)
-                        <li><strong>{{ date('g', mktime($h, 0)) }}-{{ date('g', mktime($h + 1, 0)) }}</strong>
-                            {{ $row['cells']['recovery'] ?? '' }}@if(filled($row['cells']['owner_due'] ?? null)) <span class="tv-owner">· {{ $row['cells']['owner_due'] }}</span>@endif</li>
-                    @endforeach
-                </ul>
+                <table class="tv-notes">
+                    <colgroup><col style="width:13%"><col style="width:57%"><col style="width:30%"></colgroup>
+                    <thead><tr><th>Hour</th><th>Recovery action</th><th>Owner / due</th></tr></thead>
+                    <tbody>
+                        @foreach($notes as $h => $row)
+                            <tr>
+                                <td class="tv-note-hour">{{ date('g', mktime($h, 0)) }}-{{ date('g', mktime($h + 1, 0)) }}</td>
+                                <td title="{{ $row['cells']['recovery'] ?? '' }}">{{ filled($row['cells']['recovery'] ?? null) ? $row['cells']['recovery'] : '—' }}</td>
+                                <td class="tv-note-owner" title="{{ $row['cells']['owner_due'] ?? '' }}">{{ filled($row['cells']['owner_due'] ?? null) ? $row['cells']['owner_due'] : '—' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             @endif
+            </div>
         </section>
     @empty
         <p class="tv-empty">No active sewing line.</p>

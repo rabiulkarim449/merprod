@@ -19,40 +19,59 @@
     /* Full screen = TV layout (55" TV, 1920 × 1080): branded bar + the line panels side by side, read-only. */
     .hb-fs-bar, .hb-tv { display: none; }
     body.hb-fs-body { overflow: hidden; }
-    #hbFull.hb-fs-on { position: fixed; inset: 0; z-index: 2000; background: #eef2f6; overflow: hidden; display: flex; flex-direction: column; font-family: Arial, Helvetica, sans-serif; }
+    #hbFull.hb-fs-on { position: fixed; inset: 0; z-index: 2147483000; background: #eef2f6; overflow: hidden; display: flex; flex-direction: column; font-family: Arial, Helvetica, sans-serif; }
     #hbFull.hb-fs-on .hb-sheet-title, #hbFull.hb-fs-on #hbForm { display: none; }
-    #hbFull.hb-fs-on .hb-fs-bar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 24px; flex: 0 0 auto;
-        background: #173449; color: #fff; padding: 8px 32px; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
+    #hbFull.hb-fs-on .hb-fs-bar { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 24px; flex: 0 0 auto;
+        background: #fff; color: #173449; padding: 8px 32px; border-bottom: 4px solid #173449; box-shadow: 0 2px 8px rgba(23, 52, 73, .18); }
     #hbFull .hb-fs-brand { display: flex; align-items: center; gap: 16px; min-width: 0; }
-    #hbFull .hb-fs-logo { flex: 0 0 auto; background: #fff; border-radius: 8px; padding: 4px 10px; display: flex; align-items: center; height: 76px; }
+    #hbFull .hb-fs-logo { flex: 0 0 auto; background: #fff; border-radius: 0; padding: 4px 10px 4px 0; display: flex; align-items: center; height: 76px; }
     #hbFull .hb-fs-logo img { max-height: 68px; max-width: 230px; object-fit: contain; }
-    #hbFull .hb-fs-brand > div { min-width: 0; overflow: hidden; }
-    #hbFull .hb-fs-company { font-size: 36px; font-weight: 800; line-height: 1.1; white-space: nowrap; }
-    #hbFull .hb-fs-address { max-width: 400px; font-size: 18px; color: #c9d6e2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #hbFull .hb-fs-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 32px; font-weight: 800; color: #ffd166; text-align: center; white-space: nowrap; }
+    #hbFull .hb-fs-brand > div { min-width: 0; }
+    #hbFull .hb-fs-company { font-size: 36px; font-weight: 800; color: #173449; line-height: 1.1; white-space: nowrap; }
+    #hbFull .hb-fs-address { font-size: 15px; color: #52606d; white-space: nowrap; }
+    #hbFull .hb-fs-title { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; font-size: 28px; font-weight: 800; color: #173449; text-align: center; white-space: nowrap; }
     #hbFull .hb-fs-right { display: flex; align-items: center; justify-content: flex-end; gap: 20px; }
     #hbFull .hb-fs-when { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
-    #hbFull .hb-fs-clock { font-family: 'Courier New', monospace; font-size: 36px; font-weight: 700; color: #ffd166; }
-    #hbFull .hb-fs-date { font-size: 20px; font-weight: 600; }
-    #hbFull .hb-fs-exit { font-size: 16px; }
+    #hbFull .hb-fs-clock { font-family: 'Courier New', monospace; font-size: 36px; font-weight: 700; color: #173449; }
+    #hbFull .hb-fs-date { font-size: 20px; font-weight: 600; color: #52606d; }
+    .hb-fs-exit { display: none; }
+    #hbFull.hb-fs-on .hb-fs-exit { display: inline-flex; align-items: center; gap: 8px; position: absolute; right: 24px; bottom: 20px; z-index: 10;
+        font-size: 18px; font-weight: 700; color: #fff; background: rgba(23, 52, 73, .92); border: 0; border-radius: 999px; padding: 10px 20px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, .3); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .3s; }
+    #hbFull.hb-fs-on.hb-fs-awake .hb-fs-exit { opacity: 1; pointer-events: auto; }
+    #hbFull.hb-fs-on .hb-fs-exit:hover { background: #b91c1c; }
+    #hbFull.hb-fs-on:not(.hb-fs-awake) { cursor: none; }
     #hbFull.hb-fs-on .hb-fit-box { flex: 1 1 auto; overflow: hidden; padding: 12px 28px 16px; min-height: 0; }
     #hbFull.hb-fs-on #hbFit { transform-origin: top left; }
-    #hbFull.hb-fs-on .hb-tv { display: grid; grid-template-columns: repeat(var(--tv-cols), minmax(0, 1fr)); gap: 20px; align-items: start; }
+    #hbFull.hb-fs-on .hb-tv { display: grid; grid-template-columns: repeat(var(--tv-cols), minmax(0, 1fr)); gap: 20px; align-items: stretch; }
 
-    .hb-tv .tv-panel { background: #fff; border: 2px solid #173449; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(23, 52, 73, .15); }
+    .hb-tv .tv-panel { display: flex; flex-direction: column; background: #fff; border: 2px solid #173449; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(23, 52, 73, .15); }
     .hb-tv .tv-head { display: flex; justify-content: space-between; align-items: center; background: #173449; color: #fff; padding: 4px 16px; }
     .hb-tv .tv-line { font-size: 44px; font-weight: 800; letter-spacing: .5px; }
     .hb-tv .tv-ach { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; padding: 4px 14px; border-radius: 8px; background: #2c4a60; }
     .hb-tv .tv-ach-label { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; opacity: .85; }
     .hb-tv .tv-ach-value { font-size: 40px; font-weight: 800; }
+    .hb-tv .tv-ach { transition: background-color .4s; }
     .hb-tv .tv-ach-good { background: #15803d; }
-    .hb-tv .tv-ach-mid { background: #b45309; }
+    .hb-tv .tv-ach-near { background: #65a30d; }
+    .hb-tv .tv-ach-mid { background: #d97706; }
     .hb-tv .tv-ach-bad { background: #b91c1c; }
-    .hb-tv .tv-info { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; margin: 0; padding: 5px 16px; background: #fff5dc; border-bottom: 2px solid #173449; }
-    .hb-tv .tv-info > div { display: flex; gap: 6px; align-items: baseline; min-width: 0; padding: 1px 0; }
-    .hb-tv .tv-info dt { flex: 0 0 auto; font-size: 17px; font-weight: 600; color: #52606d; margin: 0; }
-    .hb-tv .tv-info dt::after { content: ':'; }
-    .hb-tv .tv-info dd { flex: 1 1 auto; min-width: 0; font-size: 22px; font-weight: 700; color: #111; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* Line info: buyer + PO on top, then a spec grid (label over value) with hairline dividers. */
+    .hb-tv .tv-info { padding: 8px 12px 10px; background: #f4f7fa; border-bottom: 2px solid #173449; }
+    .hb-tv .tv-k { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: #6b7a89; line-height: 1.25; white-space: nowrap; }
+    .hb-tv .tv-info-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 0 4px 7px; }
+    .hb-tv .tv-buyer { flex: 1 1 auto; min-width: 0; font-size: 24px; font-weight: 800; color: #173449; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; letter-spacing: .4px; }
+    .hb-tv .tv-po { flex: 0 1 auto; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hb-tv .tv-po .tv-k { display: inline; margin-right: 6px; }
+    .hb-tv .tv-po strong { font-size: 19px; font-weight: 800; color: #111; }
+    .hb-tv .tv-po em { font-style: normal; font-size: 13px; font-weight: 600; color: #6b7a89; margin-left: 6px; }
+    .hb-tv .tv-specs { display: grid; grid-template-columns: 1fr 1fr 1fr; background: #fff; border: 1px solid #d5dee6; border-radius: 6px; overflow: hidden; }
+    .hb-tv .tv-specs > div { min-width: 0; padding: 4px 10px 5px; border-right: 1px solid #e3e9ef; border-bottom: 1px solid #e3e9ef; }
+    .hb-tv .tv-specs > div:nth-child(3n), .hb-tv .tv-specs > div.tv-span-1 { border-right: 0; }
+    .hb-tv .tv-specs > div:nth-last-child(-n+2) { border-bottom: 0; }
+    .hb-tv .tv-specs > div.tv-span-2 { grid-column: span 2; }
+    .hb-tv .tv-specs strong { display: block; font-size: 20px; font-weight: 700; color: #111; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hb-tv .tv-specs strong small { font-size: 14px; font-weight: 600; color: #6b7a89; }
     .hb-tv .tv-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
     .hb-tv .tv-table th, .hb-tv .tv-table td { border: 1px solid #b8c4ce; text-align: center; vertical-align: middle; padding: 0 1px; white-space: nowrap; overflow: hidden; }
     .hb-tv .tv-table thead th { background: #173449; color: #fff; font-size: 19px; font-weight: 700; line-height: 1.05; padding: 4px 0; }
@@ -75,18 +94,22 @@
     .hb-tv .tv-table tfoot .tv-target strong { font-size: 32px; color: #ffd166; }
     .hb-tv .tv-table tfoot .tv-neg { color: #fca5a5; }
     .hb-tv .tv-table tfoot .tv-pos { color: #86efac; }
-    .hb-tv .tv-table tbody td.tv-neg { color: #c81e1e; font-weight: 800; }
+    .hb-tv .tv-table tbody td.tv-neg { color: #c81e1e; font-weight: 800; font-size: 27px; }
     .hb-tv .tv-table tbody td.tv-pos { color: #15803d; font-weight: 800; }
-    .hb-tv .tv-info > div.tv-wide { grid-column: 1 / -1; }
-    .hb-tv .tv-notes { list-style: none; margin: 0; padding: 6px 18px 8px; font-size: 18px; line-height: 1.35; background: #fffdf5; border-top: 1px solid #b8c4ce; }
-    .hb-tv .tv-notes strong { color: #173449; margin-right: 6px; }
-    .hb-tv .tv-notes .tv-owner { color: #52606d; }
+    .hb-tv .tv-notes-box { flex: 1 1 auto; background: #fffdf5; }
+    /* Recovery actions under the hour table: Hour | Recovery action | Owner / due */
+    .hb-tv .tv-notes { width: 100%; border-collapse: collapse; table-layout: fixed; background: #fffdf5; }
+    .hb-tv .tv-notes th { background: #e8edf2; color: #52606d; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; text-align: left; padding: 3px 10px; border-bottom: 1px solid #d5dee6; }
+    .hb-tv .tv-notes td { font-size: 17px; color: #111; padding: 3px 10px; border-bottom: 1px solid #eef1f4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hb-tv .tv-notes tr:last-child td { border-bottom: 0; }
+    .hb-tv .tv-notes .tv-note-hour { font-weight: 800; color: #173449; }
+    .hb-tv .tv-notes .tv-note-owner { color: #52606d; font-weight: 600; }
     .hb-tv .tv-empty { font-size: 28px; color: #52606d; text-align: center; padding: 60px 0; grid-column: 1 / -1; }
     /* Smaller screens (desktop monitors): the bar shrinks; the panels are scaled to fit by fitSheet(). */
     @media (max-width: 1700px) {
         #hbFull .hb-fs-company { font-size: 24px; }
-        #hbFull .hb-fs-address { font-size: 14px; }
-        #hbFull .hb-fs-title { font-size: 26px; }
+        #hbFull .hb-fs-address { font-size: 13px; }
+        #hbFull .hb-fs-title { font-size: 24px; }
         #hbFull .hb-fs-clock { font-size: 28px; }
         #hbFull .hb-fs-date { font-size: 16px; }
         #hbFull .hb-fs-logo { height: 52px; }

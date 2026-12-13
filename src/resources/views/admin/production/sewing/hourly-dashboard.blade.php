@@ -50,9 +50,10 @@
                         <span class="hb-fs-clock" id="hbClock"></span>
                         <span class="hb-fs-date">{{ $date->format('D, d M Y') }}</span>
                     </div>
-                    <button type="button" class="btn btn-sm btn-light hb-fs-exit" id="hbFsClose" title="Exit full screen (Esc)"><i class="fa-solid fa-compress"></i> Exit</button>
                 </div>
             </div>
+            {{-- Exit floats in the bottom-right corner, shown only while the mouse moves (the TV stays clean). --}}
+            <button type="button" class="hb-fs-exit" id="hbFsClose" title="Exit full screen (Esc)"><i class="fa-solid fa-compress"></i> Exit full screen</button>
             <div class="hb-fit-box"><div id="hbFit">
             <div class="hb-sheet-title">Hourly Sewing Production Performance</div>
 
@@ -89,7 +90,7 @@
                 <a href="{{ route('msfl.production.sewing.index') }}">Sewing board</a> (Hourly Output) — Target (pcs) = the day's plan target ÷ working hours, shown on the 8 regular hours and on an OT hour once it has output.
                 Line Chief, Supervisor, Lost time, Efficiency %, Recovery action and Owner / due are typed here.
                 Hour gap = output − target · Cum. gap = cum. output − cum. target (as in the Excel sheet) · Target achievement = total output ÷ target × 100.
-                @if($date->isToday()) The page refreshes itself every 5 minutes while nothing is being typed. @endif
+                @if($date->isToday()) The figures refresh themselves every 5 minutes without reloading the page (full screen stays on; boxes being typed in are left alone). @endif
             </p>
         </div>
     </div>
@@ -132,10 +133,13 @@
             fit.style.transform = 'scale(' + scale + ')';
         }
         window.addEventListener('resize', fitSheet);
+        window.addEventListener('load', function () { fitSheet(); setTimeout(fitSheet, 500); });
+        if (window.ResizeObserver) new ResizeObserver(function () { fitSheet(); }).observe(fitBox);
         function setFs(on) {
             full.classList.toggle('hb-fs-on', on);
             document.body.classList.toggle('hb-fs-body', on);
             fitSheet(); setTimeout(fitSheet, 300);
+            if (on && typeof wake === 'function') setTimeout(wake, 50);
             try { on ? sessionStorage.setItem(KEY, '1') : sessionStorage.removeItem(KEY); } catch (e) {}
         }
         function openFs() {
@@ -148,19 +152,60 @@
         }
         document.getElementById('hbFsOpen').addEventListener('click', openFs);
         document.getElementById('hbFsClose').addEventListener('click', closeFs);
+        // Exit button + mouse pointer: shown as soon as the mouse moves anywhere on the full screen,
+        // kept while the pointer is on the button, hidden again after 4 s without movement.
+        var idleTimer, onExit = false;
+        var exitBtn = document.getElementById('hbFsClose');
+        function wake() {
+            if (!full.classList.contains('hb-fs-on')) return;
+            full.classList.add('hb-fs-awake');
+            clearTimeout(idleTimer);
+            idleTimer = setTimeout(function () { if (!onExit) full.classList.remove('hb-fs-awake'); }, 4000);
+        }
+        ['mousemove', 'pointermove', 'mousedown', 'wheel'].forEach(function (ev) { document.addEventListener(ev, wake, { passive: true }); });
+        document.addEventListener('touchstart', wake, { passive: true });
+        exitBtn.addEventListener('mouseenter', function () { onExit = true; wake(); });
+        exitBtn.addEventListener('mouseleave', function () { onExit = false; wake(); });
         document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && full.classList.contains('hb-fs-on')) setFs(false); else setTimeout(fitSheet, 100); });
         document.addEventListener('keydown', function (e) {
             var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '');
             if (e.key === 'Escape' && full.classList.contains('hb-fs-on')) closeFs();
             else if (!typing && (e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey) full.classList.contains('hb-fs-on') ? closeFs() : openFs();
         });
-        // After the 5-minute refresh, stay on the full-screen layout (the browser needs a click to go truly full screen again).
+        // After a manual reload (F5) the full-screen layout comes back; the browser allows real full screen
+        // again only after a click / key press, so the first one re-enters it.
         try { if (sessionStorage.getItem(KEY) || new URLSearchParams(location.search).get('tv') === '1') setFs(true); } catch (e) {}
-        function tick() { document.getElementById('hbClock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+        function reEnter(e) {
+            if (e.target && e.target.closest && e.target.closest('#hbFsClose')) return;
+            if (full.classList.contains('hb-fs-on') && !document.fullscreenElement && full.requestFullscreen) full.requestFullscreen().catch(function () {});
+        }
+        document.addEventListener('click', reEnter);
+        document.addEventListener('keydown', function (e) { if (e.key !== 'Escape' && e.key !== 'f' && e.key !== 'F') reEnter(e); });
+        function tick() { document.getElementById('hbClock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
         tick(); setInterval(tick, 1000);
 
         @if($date->isToday())
-            setInterval(function () { if (!dirty && !(document.activeElement && document.activeElement.classList.contains('hb-input'))) location.reload(); }, 300000);
+            // Every 5 minutes the figures are fetched in the background and swapped in — no page reload,
+            // so full screen never drops. The sheet's input boxes are left alone while someone is typing.
+            function refreshData() {
+                var typing = dirty || (document.activeElement && document.activeElement.classList.contains('hb-input'));
+                fetch(location.href, { credentials: 'same-origin', cache: 'no-store' })
+                    .then(function (r) { return r.ok && !r.redirected ? r.text() : Promise.reject(r.status); })
+                    .then(function (html) {
+                        var doc = new DOMParser().parseFromString(html, 'text/html');
+                        var newTv = doc.querySelector('#hbFull .hb-tv'), tv = full.querySelector('.hb-tv');
+                        if (!newTv || !tv) return;
+                        tv.innerHTML = newTv.innerHTML;
+                        tv.setAttribute('style', newTv.getAttribute('style') || '');
+                        var newDate = doc.querySelector('.hb-fs-date'), date = full.querySelector('.hb-fs-date');
+                        if (newDate && date) date.textContent = newDate.textContent;
+                        var newSheet = doc.querySelector('#hbForm .table-responsive'), sheet = document.querySelector('#hbForm .table-responsive');
+                        if (!typing && !dirty && newSheet && sheet) sheet.innerHTML = newSheet.innerHTML;
+                        fitSheet();
+                    })
+                    .catch(function () { /* offline / logged out: keep showing the last figures */ });
+            }
+            setInterval(refreshData, 300000);
         @endif
     })();
 </script>
