@@ -47,7 +47,7 @@
             <div class="table-responsive">
                 <table class="table table-bordered table-sm align-middle">
                     <thead>
-                        <tr><th>#</th><th>Floor</th><th>Line</th><th>Operators</th><th>Helpers</th><th>Minutes / Day</th><th>Efficiency</th><th>Available Min (eff.)</th><th>Machines</th><th>Status</th><th class="text-right">Actions</th></tr>
+                        <tr><th>#</th><th>Floor</th><th>Line</th><th>Operators</th><th>Helpers</th><th>Minutes / Day</th><th>Efficiency</th><th>Available Min (eff.)</th><th>Machines</th><th>Line Chief / Supervisor</th><th>Recovery Action · Owner / Due</th><th>Status</th><th class="text-right">Actions</th></tr>
                     </thead>
                     <tbody>
                         @forelse($lines as $line)
@@ -69,6 +69,8 @@
                                     @endforelse
                                     @if($counts->isNotEmpty())<small class="text-muted">= {{ $counts->sum() }}</small>@endif
                                 </td>
+                                <td>{{ $line->line_chief ?: '-' }}<br><small class="text-muted">{{ $line->supervisor ?: '-' }}</small></td>
+                                <td>{{ $line->recovery_action ?: '-' }}@if($line->owner_due)<br><small class="text-muted">{{ $line->owner_due }}</small>@endif</td>
                                 <td><span class="badge badge-{{ $line->is_active ? 'success' : 'secondary' }}">{{ $line->is_active ? 'Active' : 'Inactive' }}</span></td>
                                 <td class="text-right">
                                     @can('msfl_line.edit')
@@ -80,7 +82,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="11" class="text-center text-muted">No lines found.</td></tr>
+                            <tr><td colspan="13" class="text-center text-muted">No lines found.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

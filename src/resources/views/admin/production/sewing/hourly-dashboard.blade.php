@@ -88,7 +88,7 @@
             <p class="small text-muted mb-0 mt-2">
                 Line, Buyer, Style, Color, Order QTY (style · color), Products, PO, Operators, Input date, Target and Good output come from the
                 <a href="{{ route('msfl.production.sewing.index') }}">Sewing board</a> (Hourly Output) — Target (pcs) = the day's plan target ÷ working hours, shown on the 8 regular hours and on an OT hour once it has output.
-                Line Chief, Supervisor, Lost time, Efficiency %, Recovery action and Owner / due are typed here.
+                Line Chief, Supervisor and the line's Recovery Action / Owner-due come from <a href="{{ route('msfl.lines.index') }}">Line Setup</a>; Lost time, Efficiency %, Recovery action and Owner / due per hour are typed here.
                 Hour gap = output − target · Cum. gap = cum. output − cum. target (as in the Excel sheet) · Target achievement = total output ÷ target × 100.
                 @if($date->isToday()) The figures refresh themselves every 5 minutes without reloading the page (full screen stays on; boxes being typed in are left alone). @endif
             </p>
@@ -103,11 +103,6 @@
         if (form) {
             form.addEventListener('input', function () { dirty = true; var d = document.getElementById('hbDirty'); if (d) d.style.display = ''; });
             form.addEventListener('submit', function () { dirty = false; });
-            // One line on several POs: keep its Line Chief / Supervisor boxes in step.
-            form.addEventListener('input', function (e) {
-                if (!e.target.name || !/^lines\[/.test(e.target.name)) return;
-                form.querySelectorAll('input[name="' + e.target.name + '"]').forEach(function (i) { if (i !== e.target) i.value = e.target.value; });
-            });
         }
         window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
         // Full screen: the sheet alone on the whole screen (Fullscreen API; a fixed overlay where it is not allowed).

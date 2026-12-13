@@ -28,6 +28,14 @@
     @include('merchandising-sfl::admin.partials.input', ['name' => 'working_minutes', 'label' => 'Working Minutes / Day (incl. OT)', 'type' => 'number', 'required' => true, 'value' => $line->working_minutes ?? 600])
     @include('merchandising-sfl::admin.partials.input', ['name' => 'efficiency_percent', 'label' => 'Efficiency %', 'type' => 'number', 'required' => true, 'value' => $line->efficiency_percent ?? 60])
 </div>
+{{-- Shown on Production → Hourly Sewing Dashboard (Line Chief / Supervisor in the line's info, Recovery Action / Owner-due under its hour table). --}}
+<h6>Hourly Sewing Dashboard</h6>
+<div class="row">
+    @include('merchandising-sfl::admin.partials.input', ['name' => 'line_chief', 'label' => 'Line Chief', 'col' => 6, 'value' => $line->line_chief ?? null, 'attrs' => 'maxlength="100"'])
+    @include('merchandising-sfl::admin.partials.input', ['name' => 'supervisor', 'label' => 'Supervisor', 'col' => 6, 'value' => $line->supervisor ?? null, 'attrs' => 'maxlength="100"'])
+    @include('merchandising-sfl::admin.partials.input', ['name' => 'recovery_action', 'label' => 'Recovery Action', 'col' => 8, 'value' => $line->recovery_action ?? null, 'attrs' => 'maxlength="255"'])
+    @include('merchandising-sfl::admin.partials.input', ['name' => 'owner_due', 'label' => 'Owner / Due', 'col' => 4, 'value' => $line->owner_due ?? null, 'attrs' => 'maxlength="100" placeholder="e.g. Mechanic / 10am"'])
+</div>
 <h6>Machines on this line</h6>
 @if($fromInventory ?? false)
     {{-- Entered once in Inventory → Machines (type + line); only counted here. --}}

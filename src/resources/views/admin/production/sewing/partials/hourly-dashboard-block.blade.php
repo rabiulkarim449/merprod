@@ -3,7 +3,6 @@
     $lp = $b['line']->id . '|' . $b['po_id'];
     $num = fn ($v) => $v === null ? '' : number_format($v);
     $gapClass = fn ($v) => $v === null ? '' : ($v < 0 ? 'hb-neg' : 'hb-pos');
-    $lineVal = fn ($f) => old('lines.' . $b['line']->id . '.' . $f, $b[$f]);
 @endphp
 <table class="hb-table">
     <colgroup>
@@ -18,7 +17,7 @@
             <th>Input date</th><td class="hb-val">{{ $b['input_date']?->format('d-M-y') }}</td>
             <th>Operators</th><td class="hb-val">{{ $b['operators'] }} @if($b['helpers'])<small class="text-muted"> + {{ $b['helpers'] }} helper</small>@endif</td>
             <th>Line Chief</th>
-            <td class="hb-val">@if($canEdit)<input type="text" name="lines[{{ $b['line']->id }}][line_chief]" value="{{ $lineVal('line_chief') }}" maxlength="100" class="hb-input"> @else{{ $b['line_chief'] }} @endif</td>
+            <td class="hb-val" title="From Line Setup">{{ $b['line_chief'] }}</td>
         </tr>
         <tr class="hb-info">
             <th>Buyer</th><td class="hb-val">{{ $b['buyer'] }}</td>
@@ -27,7 +26,7 @@
             <th>Color</th><td class="hb-val">{{ $b['color'] }}</td>
             <th>Order QTY.</th><td class="hb-val">{{ $num($b['order_qty']) }}</td>
             <th>Supervisor</th>
-            <td class="hb-val">@if($canEdit)<input type="text" name="lines[{{ $b['line']->id }}][supervisor]" value="{{ $lineVal('supervisor') }}" maxlength="100" class="hb-input"> @else{{ $b['supervisor'] }} @endif</td>
+            <td class="hb-val" title="From Line Setup">{{ $b['supervisor'] }}</td>
         </tr>
         <tr class="hb-head">
             <th>Hour</th><th>Time Slot</th><th>Target (pcs)</th><th>Good output (pcs)</th><th>Hour gap (pcs)</th><th>Cum. Target (pcs)</th>
@@ -68,5 +67,13 @@
             <th class="text-right">Target achievement :</th>
             <td class="text-center hb-big {{ $b['achievement'] !== null && $b['achievement'] < 100 ? 'hb-neg' : 'hb-pos' }}">{{ $b['achievement'] !== null ? $b['achievement'] . '%' : '' }}</td>
         </tr>
+        @if(filled($b['line_recovery']) || filled($b['line_owner_due']))
+            <tr class="hb-line-note">
+                <th colspan="2" class="text-left">Line recovery action</th>
+                <td colspan="8">{{ $b['line_recovery'] ?: '—' }}</td>
+                <th class="text-right">Owner / due :</th>
+                <td>{{ $b['line_owner_due'] ?: '—' }}</td>
+            </tr>
+        @endif
     </tbody>
 </table>

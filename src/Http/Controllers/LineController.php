@@ -104,6 +104,11 @@ class LineController extends Controller
             'helpers' => ['nullable', 'integer', 'min:0'],
             'working_minutes' => ['required', 'integer', 'min:1', 'max:1440'],
             'efficiency_percent' => ['required', 'numeric', 'min:1', 'max:100'],
+            // Shown on Production → Hourly Sewing Dashboard.
+            'line_chief' => ['nullable', 'string', 'max:100'],
+            'supervisor' => ['nullable', 'string', 'max:100'],
+            'recovery_action' => ['nullable', 'string', 'max:255'],
+            'owner_due' => ['nullable', 'string', 'max:100'],
             'is_active' => ['nullable', 'boolean'],
             'machines' => ['nullable', 'array'],
             'machines.*' => ['nullable', 'integer', 'min:0'],

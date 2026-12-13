@@ -15,8 +15,9 @@ use ME\MerchandisingSfl\Models\Style;
  *   Line, Buyer, Style, Color, Order QTY (the PO line = style · color qty), Product (style's
  *   product type), PO, Operators, Input date; per hour Target (pcs) = the day's plan target ÷
  *   working hours (the report's Hourly Target) and Good output (pcs) = that hour's output.
- * Typed by hand (msfl_report_inputs, report self::REPORT):
- *   Line Chief, Supervisor (per date + line; an empty day shows the line's last names),
+ * From Line Setup (Planning → Setup → Lines): Line Chief, Supervisor and the line's standing
+ *   Recovery Action / Owner-due (shown first under the hour table).
+ * Typed by hand on the dashboard (msfl_report_inputs, report self::REPORT):
  *   Lost time (min), Efficiency %, Recovery action, Owner / due (per date + line + PO + hour).
  *
  * Target is shown on every regular hour (8 hours, before `sewing_hourly_mail.regular_end`)
@@ -32,9 +33,6 @@ use ME\MerchandisingSfl\Models\Style;
 class HourlySewingDashboard
 {
     public const REPORT = 'hourly_sewing_board';
-
-    /** Hand-typed cells of a line (per date). */
-    public const LINE_FIELDS = ['line_chief' => 'Line Chief', 'supervisor' => 'Supervisor'];
 
     /** Hand-typed cells of an hour row: field => [label, rule]. */
     public const HOUR_FIELDS = [
@@ -93,17 +91,14 @@ class HourlySewingDashboard
         $products = Style::query()->with('productType:id,name')->whereIn('id', $active->pluck('po.style_id')->unique())
             ->get(['id', 'product_type_id', 'name'])->mapWithKeys(fn ($s) => [$s->id => $s->productType->name ?? $s->name]);
 
-        $lineIds = $rows->pluck('line.id')->unique()->values();
-        $keys = $lineIds->map(fn ($id) => self::lineKey($day, $id))->all();
+        $keys = [];
         foreach ($rows as $r) {
             foreach (array_keys($slots) as $h) {
                 $keys[] = self::hourKey($day, $r['line']->id, (int) ($r['po']->id ?? 0), $h);
             }
         }
         $stored = ReportInput::forRows(self::REPORT, $keys);
-        $lastNames = $this->lastLineNames($day, $lineIds, $stored);
-
-        $blocks = $rows->map(fn ($r) => $this->block($day, $r, $slots, $stored, $lastNames, $products))->all();
+        $blocks = $rows->map(fn ($r) => $this->block($day, $r, $slots, $stored, $products))->all();
 
         return ['date' => $date, 'slots' => $slots, 'blocks' => $blocks];
     }
@@ -112,7 +107,7 @@ class HourlySewingDashboard
      * Valid typed cells for the day, from the posted form: [row_key => [field => value]]
      * and the errors. Only the day's lines / line × PO / hours are accepted.
      */
-    public function clean(Carbon $date, array $lines, array $hours): array
+    public function clean(Carbon $date, array $hours): array
     {
         $day = $date->toDateString();
         $built = $this->build($date);
@@ -125,23 +120,6 @@ class HourlySewingDashboard
 
         $errors = [];
         $clean = [];
-        foreach ($lines as $lineId => $fields) {
-            if (! isset($validLines[(int) $lineId]) || ! is_array($fields)) {
-                continue;
-            }
-            foreach (self::LINE_FIELDS as $field => $label) {
-                if (! array_key_exists($field, $fields)) {
-                    continue;
-                }
-                $v = trim((string) $fields[$field]);
-                if (mb_strlen($v) > 100) {
-                    $errors[] = "{$validLines[(int) $lineId]} — {$label}: at most 100 characters.";
-                    continue;
-                }
-                $clean[self::lineKey($day, (int) $lineId)][$field] = $v;
-            }
-        }
-
         $slots = self::slots();
         foreach ($hours as $linePo => $byHour) {
             if (! isset($validHours[$linePo]) || ! is_array($byHour)) {
@@ -178,15 +156,13 @@ class HourlySewingDashboard
         return [$errors, $clean];
     }
 
-    private function block(string $day, array $r, array $slots, array $stored, array $lastNames, Collection $products): array
+    private function block(string $day, array $r, array $slots, array $stored, Collection $products): array
     {
         $line = $r['line'];
         $po = $r['po'] ?? null;
         $poId = (int) ($po->id ?? 0);
         $idle = (bool) ($r['idle'] ?? false);
         $hourlyTarget = ! $idle && $r['working_hours'] > 0 && $r['target'] > 0 ? (int) round($r['target'] / $r['working_hours']) : null;
-
-        $lineCells = $stored[self::lineKey($day, $line->id)] ?? [];
 
         // Running COUNT / SUM of the Excel columns C (target), D (output), E (hour gap).
         $countC = $countD = $countE = 0;
@@ -245,36 +221,16 @@ class HourlySewingDashboard
             'helpers' => $idle ? null : ($r['helpers'] ?: null),
             'input_date' => $idle ? null : $r['input_start'],
             'hourly_target' => $hourlyTarget,
-            'line_chief' => $lineCells['line_chief'] ?? ($lastNames[$line->id]['line_chief'] ?? null),
-            'supervisor' => $lineCells['supervisor'] ?? ($lastNames[$line->id]['supervisor'] ?? null),
+            // Line Setup
+            'line_chief' => $line->line_chief,
+            'supervisor' => $line->supervisor,
+            'line_recovery' => $line->recovery_action,
+            'line_owner_due' => $line->owner_due,
             'hours' => $hours,
             'total_target' => $totalTarget,
             'total_output' => $totalOutput,
             'total_gap' => $countE === 0 || $countE !== $countC || $countE !== $countD ? null : $totalOutput - $totalTarget,
             'achievement' => $totalTarget ? round(($totalOutput ?? 0) / $totalTarget * 100, 1) : null,
         ];
-    }
-
-    /** Line Chief / Supervisor last typed before $day, for lines with none on $day: line_id => [field => value]. */
-    private function lastLineNames(string $day, Collection $lineIds, array $stored): array
-    {
-        $out = [];
-        $missing = $lineIds->filter(fn ($id) => count(array_intersect_key($stored[self::lineKey($day, $id)] ?? [], self::LINE_FIELDS)) < count(self::LINE_FIELDS));
-        if ($missing->isEmpty()) {
-            return $out;
-        }
-
-        // Line rows look like "d:YYYY-MM-DD|l:<id>" (hour rows carry "|p:"), so the key orders by date.
-        $earlier = ReportInput::query()->where('report', self::REPORT)->whereIn('field', array_keys(self::LINE_FIELDS))
-            ->where('row_key', '<', self::lineKey($day, 0))->where('row_key', 'not like', '%|p:%')
-            ->orderByDesc('row_key')->get(['row_key', 'field', 'value']);
-        foreach ($earlier as $i) {
-            $lineId = (int) substr($i->row_key, strrpos($i->row_key, ':') + 1);
-            if ($missing->contains($lineId) && ! isset($out[$lineId][$i->field])) {
-                $out[$lineId][$i->field] = $i->value;
-            }
-        }
-
-        return $out;
     }
 }

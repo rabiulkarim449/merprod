@@ -90,11 +90,20 @@
             </table>
             {{-- Fills the rest of the panel, so the three panels end at the same height. --}}
             <div class="tv-notes-box">
-            @if($notes->isNotEmpty())
+            @php $lineNote = filled($b['line_recovery']) || filled($b['line_owner_due']); @endphp
+            @if($notes->isNotEmpty() || $lineNote)
                 <table class="tv-notes">
                     <colgroup><col style="width:13%"><col style="width:57%"><col style="width:30%"></colgroup>
                     <thead><tr><th>Hour</th><th>Recovery action</th><th>Owner / due</th></tr></thead>
                     <tbody>
+                        @if($lineNote)
+                            {{-- The line's standing action from Line Setup --}}
+                            <tr class="tv-note-line">
+                                <td class="tv-note-hour">Line</td>
+                                <td title="{{ $b['line_recovery'] }}">{{ $b['line_recovery'] ?: '—' }}</td>
+                                <td class="tv-note-owner" title="{{ $b['line_owner_due'] }}">{{ $b['line_owner_due'] ?: '—' }}</td>
+                            </tr>
+                        @endif
                         @foreach($notes as $h => $row)
                             <tr>
                                 <td class="tv-note-hour">{{ date('g', mktime($h, 0)) }}-{{ date('g', mktime($h + 1, 0)) }}</td>

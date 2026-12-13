@@ -104,6 +104,8 @@
     .hb-tv .tv-notes tr:last-child td { border-bottom: 0; }
     .hb-tv .tv-notes .tv-note-hour { font-weight: 800; color: #173449; }
     .hb-tv .tv-notes .tv-note-owner { color: #52606d; font-weight: 600; }
+    .hb-tv .tv-notes tr.tv-note-line td { background: #fff3d6; font-weight: 700; }
+    .hb-table .hb-line-note th, .hb-table .hb-line-note td { background: #fff5dc; }
     .hb-tv .tv-empty { font-size: 28px; color: #52606d; text-align: center; padding: 60px 0; grid-column: 1 / -1; }
     /* Smaller screens (desktop monitors): the bar shrinks; the panels are scaled to fit by fitSheet(). */
     @media (max-width: 1700px) {

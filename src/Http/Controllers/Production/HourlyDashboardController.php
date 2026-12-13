@@ -14,8 +14,9 @@ use ME\MerchandisingSfl\Support\Lookups;
 
 /**
  * Hourly Sewing Production Dashboard — the factory's Excel board, one block per line × PO.
- * Figures come from the Sewing board (SewingBoard); Line Chief, Supervisor, Lost time,
- * Efficiency %, Recovery action and Owner / due are typed here (msfl_report_inputs).
+ * Figures come from the Sewing board (SewingBoard), Line Chief / Supervisor / the line's Recovery
+ * Action from Line Setup; Lost time, Efficiency %, Recovery action and Owner / due per hour are typed
+ * here (msfl_report_inputs).
  */
 class HourlyDashboardController extends Controller
 {
@@ -44,7 +45,7 @@ class HourlyDashboardController extends Controller
     {
         $this->authorize('msfl_prod_entry.add');
         $date = $this->date($request);
-        [$errors, $clean] = $this->dashboard->clean($date, (array) $request->input('lines', []), (array) $request->input('hours', []));
+        [$errors, $clean] = $this->dashboard->clean($date, (array) $request->input('hours', []));
         if ($errors) {
             return back()->withErrors($errors)->withInput();
         }
