@@ -37,11 +37,20 @@
 
             <div id="hbFull">
             <div class="hb-fs-bar">
-                <div class="hb-fs-company">{{ general()->title ?? '' }}</div>
+                <div class="hb-fs-brand">
+                    @if(report_logo_url())<span class="hb-fs-logo"><img src="{{ report_logo_url() }}" alt="{{ general()->title ?? '' }}"></span>@endif
+                    <div>
+                        <div class="hb-fs-company">{{ general()->title ?? '' }}</div>
+                        @if(general()?->address_one)<div class="hb-fs-address">{{ general()->address_one }}</div>@endif
+                    </div>
+                </div>
+                <div class="hb-fs-title">Hourly Sewing Production Performance</div>
                 <div class="hb-fs-right">
-                    <span class="hb-fs-date">{{ $date->format('d M Y') }}</span>
-                    <span class="hb-fs-clock" id="hbClock"></span>
-                    <button type="button" class="btn btn-sm btn-light" id="hbFsClose" title="Exit full screen (Esc)"><i class="fa-solid fa-compress"></i> Exit</button>
+                    <div class="hb-fs-when">
+                        <span class="hb-fs-clock" id="hbClock"></span>
+                        <span class="hb-fs-date">{{ $date->format('D, d M Y') }}</span>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-light hb-fs-exit" id="hbFsClose" title="Exit full screen (Esc)"><i class="fa-solid fa-compress"></i> Exit</button>
                 </div>
             </div>
             <div class="hb-fit-box"><div id="hbFit">
@@ -71,6 +80,7 @@
                     <div class="text-right hb-save-bar"><button type="submit" class="btn btn-sm btn-success"><i class="fa-solid fa-floppy-disk"></i> Save</button></div>
                 @endif
             </form>
+            @include('merchandising-sfl::admin.production.sewing.partials.hourly-dashboard-tv')
             </div></div>{{-- #hbFit --}}
             </div>{{-- #hbFull --}}
 
@@ -145,8 +155,8 @@
             else if (!typing && (e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey) full.classList.contains('hb-fs-on') ? closeFs() : openFs();
         });
         // After the 5-minute refresh, stay on the full-screen layout (the browser needs a click to go truly full screen again).
-        try { if (sessionStorage.getItem(KEY)) setFs(true); } catch (e) {}
-        function tick() { document.getElementById('hbClock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+        try { if (sessionStorage.getItem(KEY) || new URLSearchParams(location.search).get('tv') === '1') setFs(true); } catch (e) {}
+        function tick() { document.getElementById('hbClock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
         tick(); setInterval(tick, 1000);
 
         @if($date->isToday())
