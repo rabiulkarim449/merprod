@@ -253,8 +253,9 @@ class HourlySewingDashboard
 
     /**
      * Full-screen TV board: one panel per line. A line running several POs (styles / colours)
-     * the same day has its blocks added up hour by hour — target, output, then gaps and
-     * cumulative figures worked out again the Excel way — and the header lists every
+     * the same day has its blocks merged hour by hour — the line's target (the highest hourly
+     * target of its POs: one line, one capacity — not added up), the POs' output added up, then
+     * gaps and cumulative figures worked out again the Excel way — and the header lists every
      * buyer / PO / style / colour on it. The sheet itself keeps one block per line × PO.
      */
     public function tvBlocks(array $blocks, array $slots): array
@@ -272,7 +273,7 @@ class HourlySewingDashboard
             foreach (array_keys($slots) as $h) {
                 $t = $running->map(fn ($b) => $b['hours'][$h]['target'])->filter(fn ($v) => $v !== null);
                 $o = $running->map(fn ($b) => $b['hours'][$h]['output'])->filter(fn ($v) => $v !== null);
-                $targets[$h] = $t->isEmpty() ? null : (int) $t->sum();
+                $targets[$h] = $t->isEmpty() ? null : (int) $t->max(); // line-wise: the biggest PO target, not the sum
                 $outputs[$h] = $o->isEmpty() ? null : (int) $o->sum();
 
                 // Typed cells of each PO: lost minutes add up, efficiency is their average, notes are joined.
