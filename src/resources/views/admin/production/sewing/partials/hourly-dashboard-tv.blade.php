@@ -1,9 +1,10 @@
 {{--
     TV layout of the Hourly Sewing Production Dashboard (shown only in full screen; built for a
     55" TV at 1920 × 1080): the line blocks side by side, read-only, same figures as the sheet.
-    props: $blocks, $date
+    props: $blocks, $date, $tvBlocks (one panel per line: a line's POs / colours added up)
 --}}
 @php
+    $panels = $tvBlocks ?? $blocks;
     $num = fn ($v) => $v === null ? '' : number_format($v);
     $sign = fn ($v) => $v === null ? '' : ($v > 0 ? '+' : '') . number_format($v);
     $plain = fn ($v) => $v === null ? '' : (string) $v;
@@ -11,8 +12,8 @@
     $gapClass = fn ($v) => $v === null ? '' : ($v < 0 ? 'tv-neg' : 'tv-pos');
     $nowSlot = $date->isToday() ? (int) now()->format('G') : null;
 @endphp
-<div class="hb-tv" style="--tv-cols: {{ max(1, min(3, count($blocks))) }}">
-    @forelse($blocks as $b)
+<div class="hb-tv" style="--tv-cols: {{ max(1, min(3, count($panels))) }}">
+    @forelse($panels as $b)
         @php
             $ach = $b['achievement'];
             // Badge colour follows the percent: ≥ 100 green · 80–99.9 light green · 50–79.9 amber · < 50 red.

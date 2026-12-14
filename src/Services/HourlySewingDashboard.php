@@ -164,14 +164,51 @@ class HourlySewingDashboard
         $idle = (bool) ($r['idle'] ?? false);
         $hourlyTarget = ! $idle && $r['working_hours'] > 0 && $r['target'] > 0 ? (int) round($r['target'] / $r['working_hours']) : null;
 
-        // Running COUNT / SUM of the Excel columns C (target), D (output), E (hour gap).
+        $targets = $outputs = $cells = [];
+        foreach ($slots as $h => $slot) {
+            $outputs[$h] = ! $idle && isset($r['hours'][$h]) ? (int) $r['hours'][$h]['out'] : null;
+            $targets[$h] = $hourlyTarget !== null && (! $slot['ot'] || $outputs[$h] !== null) ? $hourlyTarget : null;
+            $cells[$h] = $stored[self::hourKey($day, $line->id, $poId, $h)] ?? [];
+        }
+        $fig = self::figures($slots, $targets, $outputs, $cells);
+
+        return [
+            'line' => $line,
+            'po' => $po,
+            'po_id' => $poId,
+            'idle' => $idle,
+            'buyer' => $po->order->buyer->name ?? null,
+            'style' => $po->style->style_no ?? null,
+            'color' => $po->color->name ?? null,
+            'order_qty' => $po ? (int) $po->po_qty : null,
+            'product' => $po ? ($products[$po->style_id] ?? null) : null,
+            'po_no' => $po->po_no ?? null,
+            'order_no' => $po->order->order_no ?? null,
+            'operators' => $idle ? null : ($r['operators'] ?: null),
+            'helpers' => $idle ? null : ($r['helpers'] ?: null),
+            'input_date' => $idle ? null : $r['input_start'],
+            'hourly_target' => $hourlyTarget,
+            // Line Setup
+            'line_chief' => $line->line_chief,
+            'supervisor' => $line->supervisor,
+            'line_recovery' => $line->recovery_action,
+            'line_owner_due' => $line->owner_due,
+        ] + $fig;
+    }
+
+    /**
+     * Hour rows + totals from per-hour target / output, following the Excel formulas in the
+     * class doc (running COUNT / SUM of columns C target, D output, E hour gap).
+     * $targets / $outputs / $cells are keyed by hour; null = empty cell.
+     */
+    private static function figures(array $slots, array $targets, array $outputs, array $cells): array
+    {
         $countC = $countD = $countE = 0;
         $sumC = $sumD = 0;
         $hours = [];
         foreach ($slots as $h => $slot) {
-            $output = ! $idle && isset($r['hours'][$h]) ? (int) $r['hours'][$h]['out'] : null;
-            $target = $hourlyTarget !== null && (! $slot['ot'] || $output !== null) ? $hourlyTarget : null;
-
+            $target = $targets[$h] ?? null;
+            $output = $outputs[$h] ?? null;
             if ($target !== null) {
                 $countC++;
                 $sumC += $target;
@@ -198,7 +235,7 @@ class HourlySewingDashboard
                 'cum_target' => $cumTarget,
                 'cum_output' => $cumOutput,
                 'cum_gap' => $cumGap,
-                'cells' => $stored[self::hourKey($day, $line->id, $poId, $h)] ?? [],
+                'cells' => $cells[$h] ?? [],
             ];
         }
 
@@ -206,31 +243,76 @@ class HourlySewingDashboard
         $totalOutput = $countD > 0 ? $sumD : null;
 
         return [
-            'line' => $line,
-            'po' => $po,
-            'po_id' => $poId,
-            'idle' => $idle,
-            'buyer' => $po->order->buyer->name ?? null,
-            'style' => $po->style->style_no ?? null,
-            'color' => $po->color->name ?? null,
-            'order_qty' => $po ? (int) $po->po_qty : null,
-            'product' => $po ? ($products[$po->style_id] ?? null) : null,
-            'po_no' => $po->po_no ?? null,
-            'order_no' => $po->order->order_no ?? null,
-            'operators' => $idle ? null : ($r['operators'] ?: null),
-            'helpers' => $idle ? null : ($r['helpers'] ?: null),
-            'input_date' => $idle ? null : $r['input_start'],
-            'hourly_target' => $hourlyTarget,
-            // Line Setup
-            'line_chief' => $line->line_chief,
-            'supervisor' => $line->supervisor,
-            'line_recovery' => $line->recovery_action,
-            'line_owner_due' => $line->owner_due,
             'hours' => $hours,
             'total_target' => $totalTarget,
             'total_output' => $totalOutput,
             'total_gap' => $countE === 0 || $countE !== $countC || $countE !== $countD ? null : $totalOutput - $totalTarget,
             'achievement' => $totalTarget ? round(($totalOutput ?? 0) / $totalTarget * 100, 1) : null,
         ];
+    }
+
+    /**
+     * Full-screen TV board: one panel per line. A line running several POs (styles / colours)
+     * the same day has its blocks added up hour by hour — target, output, then gaps and
+     * cumulative figures worked out again the Excel way — and the header lists every
+     * buyer / PO / style / colour on it. The sheet itself keeps one block per line × PO.
+     */
+    public function tvBlocks(array $blocks, array $slots): array
+    {
+        $out = [];
+        foreach (collect($blocks)->groupBy(fn ($b) => $b['line']->id) as $group) {
+            if ($group->count() === 1) {
+                $out[] = $group->first();
+                continue;
+            }
+            $running = $group->reject(fn ($b) => $b['idle']);
+            $list = fn (string $k) => $running->pluck($k)->filter(fn ($v) => filled($v))->unique()->implode(', ') ?: null;
+
+            $targets = $outputs = $cells = [];
+            foreach (array_keys($slots) as $h) {
+                $t = $running->map(fn ($b) => $b['hours'][$h]['target'])->filter(fn ($v) => $v !== null);
+                $o = $running->map(fn ($b) => $b['hours'][$h]['output'])->filter(fn ($v) => $v !== null);
+                $targets[$h] = $t->isEmpty() ? null : (int) $t->sum();
+                $outputs[$h] = $o->isEmpty() ? null : (int) $o->sum();
+
+                // Typed cells of each PO: lost minutes add up, efficiency is their average, notes are joined.
+                $typed = $running->map(fn ($b) => $b['hours'][$h]['cells']);
+                $lost = $typed->pluck('lost_min')->filter(fn ($v) => filled($v));
+                $eff = $typed->pluck('efficiency')->filter(fn ($v) => filled($v));
+                $cells[$h] = array_filter([
+                    'lost_min' => $lost->isEmpty() ? null : (string) $lost->sum(),
+                    'efficiency' => $eff->isEmpty() ? null : (string) round($eff->avg(), 1),
+                    'recovery' => $typed->pluck('recovery')->filter(fn ($v) => filled($v))->unique()->implode(' · ') ?: null,
+                    'owner_due' => $typed->pluck('owner_due')->filter(fn ($v) => filled($v))->unique()->implode(' · ') ?: null,
+                ], fn ($v) => $v !== null);
+            }
+
+            $first = $group->first();
+            $out[] = [
+                'line' => $first['line'],
+                'po' => null,
+                'po_id' => 0,
+                'idle' => $running->isEmpty(),
+                'buyer' => $list('buyer'),
+                'style' => $list('style'),
+                'color' => $list('color'),
+                'order_qty' => $running->isEmpty() ? null : (int) $running->sum('order_qty'),
+                'product' => $list('product'),
+                'po_no' => $list('po_no'),
+                'order_no' => $list('order_no'),
+                // The same line team works every PO of the day — not added twice.
+                'operators' => $running->max('operators'),
+                'helpers' => $running->max('helpers'),
+                'input_date' => $running->pluck('input_date')->filter()->min(),
+                'hourly_target' => null,
+                'line_chief' => $first['line_chief'],
+                'supervisor' => $first['supervisor'],
+                'line_recovery' => $first['line_recovery'],
+                'line_owner_due' => $first['line_owner_due'],
+                'po_count' => $running->count(),
+            ] + self::figures($slots, $targets, $outputs, $cells);
+        }
+
+        return $out;
     }
 }

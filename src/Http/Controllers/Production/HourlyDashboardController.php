@@ -28,7 +28,11 @@ class HourlyDashboardController extends Controller
     {
         $this->authorize('msfl_prod_entry.list');
 
-        return view('merchandising-sfl::admin.production.sewing.hourly-dashboard', $this->data($request) + [
+        $data = $this->data($request);
+
+        return view('merchandising-sfl::admin.production.sewing.hourly-dashboard', $data + [
+            // Full screen (TV): one panel per line, its POs / colours added up.
+            'tvBlocks' => $this->dashboard->tvBlocks($data['blocks'], $data['slots']),
             'lines' => Lookups::lines(),
             'canEdit' => (bool) $request->user()?->can('msfl_prod_entry.add'),
         ]);
