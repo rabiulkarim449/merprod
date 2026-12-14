@@ -214,7 +214,7 @@
                 el.className = 'op-slide op-per-' + per + (animate ? ' op-in' : '');
                 var html = '';
                 for (var k = idx * per; k < Math.min(slides.length, idx * per + per); k++) {
-                    html += opCard(slides[k], { big: true, targetLabel: targetLabel, rank: k + 1 });
+                    html += opCard(slides[k], { big: true, targetLabel: targetLabel });
                 }
                 el.innerHTML = html;
                 var old = stage.querySelector('.op-slide:not(.op-out)');

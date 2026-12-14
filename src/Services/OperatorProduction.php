@@ -97,27 +97,34 @@ class OperatorProduction
     // ---------------------------------------------------------------- entry
 
     /**
-     * Entry grid of one line on one day: the line's operators (HR Floor / Line), anyone already entered
-     * on this line (that day, or last time), plus $extraIds added by hand. Each row: the day's saved
-     * figures, or the latest earlier target / position (carried forward).
+     * Entry grid of one day — one line, or all lines ($line null).
+     * One line: its operators (HR Floor / Line), anyone entered on it that day or last time, plus $extraIds.
+     * All lines: everyone whose HR designation has "Operator" in it, anyone entered in the last 60 days, plus $extraIds.
+     * Each row: the day's saved figures, or the latest earlier target / position / line (carried forward).
      */
-    public function entryRows(Carbon $date, Line $line, array $extraIds = []): Collection
+    public function entryRows(Carbon $date, ?Line $line, array $extraIds = []): Collection
     {
         $ids = collect();
-        if ($line->hr_floor_line_id) {
-            $ids = $ids->merge(DB::table('hr_employees')->where('floor_line_id', $line->hr_floor_line_id)->where('status', 1)->pluck('id'));
-        }
-        $ids = $ids->merge(OperatorOutput::query()->where('line_id', $line->id)->whereDate('entry_date', $date)->pluck('employee_id'));
-        // Last time they were entered, it was on this line (added by hand once → stays on the list).
-        $lastLine = OperatorOutput::query()->whereDate('entry_date', '<=', $date)->whereDate('entry_date', '>=', $date->copy()->subDays(60))
+        $recent = OperatorOutput::query()->whereDate('entry_date', '<=', $date)->whereDate('entry_date', '>=', $date->copy()->subDays(60))
             ->selectRaw('employee_id, MAX(entry_date) d')->groupBy('employee_id')->get();
-        if ($lastLine->isNotEmpty()) {
-            $ids = $ids->merge(OperatorOutput::query()->where('line_id', $line->id)
-                ->where(function ($q) use ($lastLine) {
-                    foreach ($lastLine as $r) {
-                        $q->orWhere(fn ($w) => $w->where('employee_id', $r->employee_id)->whereDate('entry_date', $r->d));
-                    }
-                })->pluck('employee_id'));
+        if ($line) {
+            if ($line->hr_floor_line_id) {
+                $ids = $ids->merge(DB::table('hr_employees')->where('floor_line_id', $line->hr_floor_line_id)->where('status', 1)->pluck('id'));
+            }
+            $ids = $ids->merge(OperatorOutput::query()->where('line_id', $line->id)->whereDate('entry_date', $date)->pluck('employee_id'));
+            // Last time they were entered, it was on this line (added by hand once → stays on the list).
+            if ($recent->isNotEmpty()) {
+                $ids = $ids->merge(OperatorOutput::query()->where('line_id', $line->id)
+                    ->where(function ($q) use ($recent) {
+                        foreach ($recent as $r) {
+                            $q->orWhere(fn ($w) => $w->where('employee_id', $r->employee_id)->whereDate('entry_date', $r->d));
+                        }
+                    })->pluck('employee_id'));
+            }
+        } else {
+            $ids = $ids->merge(DB::table('hr_employees as e')->join('hr_designations as d', 'd.id', '=', 'e.designation_id')
+                ->where('e.status', 1)->where('d.name', 'like', '%operator%')->pluck('e.id'))
+                ->merge($recent->pluck('employee_id'));
         }
         $ids = $ids->merge(array_map('intval', $extraIds))->filter()->unique()->values();
         if ($ids->isEmpty()) {
@@ -125,27 +132,29 @@ class OperatorProduction
         }
 
         $employees = $this->employees($ids->all());
-        $today = OperatorOutput::query()->whereDate('entry_date', $date)->whereIn('employee_id', $ids)->get()->keyBy('employee_id');
+        $today = OperatorOutput::query()->with('line.floorLine')->whereDate('entry_date', $date)->whereIn('employee_id', $ids)->get()->keyBy('employee_id');
         $carry = $this->carried($date, $ids->all());
+        $hrLines = Line::query()->whereNotNull('hr_floor_line_id')->pluck('id', 'hr_floor_line_id');
 
-        return $employees->map(function ($e) use ($today, $carry, $line) {
+        return $employees->map(function ($e) use ($today, $carry, $line, $hrLines) {
             $row = $today->get($e['id']);
             $prev = $carry[$e['id']] ?? null;
 
             return $e + [
                 'saved' => (bool) $row,
-                'other_line' => $row && $row->line_id && (int) $row->line_id !== (int) $line->id ? ($row->line?->code ?: $row->line?->name) : null,
+                'other_line' => $line && $row && $row->line_id && (int) $row->line_id !== (int) $line->id ? ($row->line?->name) : null,
+                // All lines: the row's line — saved, last time, or the HR Floor / Line.
+                'line_id' => $row?->line_id ?? $prev['line_id'] ?? ($e['floor_line'] ? ($hrLines[$e['floor_line']] ?? null) : null),
                 'position' => $row?->position ?? $prev['position'] ?? null,
                 'target' => $row?->target ?? $prev['target'] ?? null,
                 'output' => $row?->output,
                 'hourly' => $row?->hourly ?? [],
-                'remarks' => $row?->remarks,
                 'carried' => ! $row && $prev,
             ];
         })->sortBy([['saved', 'desc'], ['code_sort', 'asc']])->values();
     }
 
-    /** employee_id => [position, target] of the latest row before $date (target / position carried forward). */
+    /** employee_id => [position, target, line_id] of the latest row before $date (carried forward). */
     public function carried(Carbon $date, array $employeeIds): array
     {
         if (! $employeeIds) {
@@ -162,8 +171,8 @@ class OperatorProduction
                 foreach ($latest as $emp => $d) {
                     $q->orWhere(fn ($w) => $w->where('employee_id', $emp)->whereDate('entry_date', $d));
                 }
-            })->get(['employee_id', 'position', 'target'])->each(function ($r) use (&$out) {
-                $out[$r->employee_id] = ['position' => $r->position, 'target' => $r->target];
+            })->get(['employee_id', 'position', 'target', 'line_id'])->each(function ($r) use (&$out) {
+                $out[$r->employee_id] = ['position' => $r->position, 'target' => $r->target, 'line_id' => $r->line_id];
             });
         }
 
@@ -171,11 +180,13 @@ class OperatorProduction
     }
 
     /**
-     * Save the entry grid of one line / day. $rows = employee_id => [position, target, output, hourly[h], remarks].
+     * Save the entry grid of one day. $rows = employee_id => [position, target, output, hourly[h], line_id (all lines)].
+     * $line = the page's line, or null (all lines: each row brings its own line_id).
      * A row without any output is skipped (a saved one is removed). Returns [added, changed, removed, errors].
      */
-    public function save(Carbon $date, Line $line, array $rows, bool $canEdit, bool $canDelete): array
+    public function save(Carbon $date, ?Line $line, array $rows, bool $canEdit, bool $canDelete): array
     {
+        $lineIds = Line::query()->pluck('id')->map(fn ($id) => (int) $id)->flip();
         $hours = array_keys(self::hours());
         $ids = array_map('intval', array_keys($rows));
         $valid = DB::table('hr_employees')->whereIn('id', $ids ?: [0])->pluck('id')->map(fn ($id) => (int) $id)->flip();
@@ -223,16 +234,20 @@ class OperatorProduction
                 continue;
             }
 
+            $lineId = $line ? $line->id : (int) ($in['line_id'] ?? 0);
+            if (! $lineIds->has($lineId)) {
+                $errors[] = $label . 'pick the line.';
+                continue;
+            }
             $data = [
-                'line_id' => $line->id,
+                'line_id' => $lineId,
                 'position' => mb_substr(trim((string) ($in['position'] ?? '')), 0, 150) ?: null,
                 'target' => $tgtRaw === '' ? null : min((int) $tgtRaw, 4294967295),
                 'output' => $output,
                 'hourly' => $hourly ?: null,
-                'remarks' => mb_substr(trim((string) ($in['remarks'] ?? '')), 0, 255) ?: null,
             ];
             if ($row) {
-                $before = ['line_id' => (int) $row->line_id, 'position' => $row->position, 'target' => $row->target, 'output' => (int) $row->output, 'hourly' => $row->hourly ?: null, 'remarks' => $row->remarks];
+                $before = ['line_id' => (int) $row->line_id, 'position' => $row->position, 'target' => $row->target, 'output' => (int) $row->output, 'hourly' => $row->hourly ?: null];
                 if ($before == $data) {
                     continue;
                 }

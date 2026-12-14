@@ -22,7 +22,6 @@
         .op-entry .op-num { width: 80px; text-align: right; }
         .op-entry .op-hr { width: 58px; text-align: right; padding: 2px 4px !important; }
         .op-entry .op-pos { min-width: 190px; }
-        .op-entry .op-rem { min-width: 140px; }
         .op-entry .op-h { background: #fff8e6; }
         .op-entry:not(.op-hourly) .op-h { display: none; }
         .op-entry .op-carried { font-size: 10px; color: #64748b; display: block; line-height: 1; }
@@ -32,7 +31,7 @@
 
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
-            <h4 class="mb-0">Operator Production — Entry <small class="text-muted">{{ $date->format('d M Y') }}{{ $line ? ' · ' . $line->name : '' }}</small></h4>
+            <h4 class="mb-0">Operator Production — Entry <small class="text-muted">{{ $date->format('d M Y') }}{{ $line ? ' · ' . $line->name : ($all ? ' · All lines' : '') }}</small></h4>
             <a href="{{ route('msfl.production.operator-production.index', ['from' => $date->toDateString(), 'line_id' => $line?->id]) }}" class="btn btn-sm ui-act ui-act-nav"><i class="fa-solid fa-table-list"></i> Report</a>
         </div>
         <div class="card-body">
@@ -42,14 +41,15 @@
                     <label class="small mb-1">Line</label>
                     <select name="line_id" class="form-control form-control-sm msfl-select2" required>
                         <option value="">— Select line —</option>
+                        <option value="all" @selected($all)>All lines</option>
                         @foreach($lines as $l)<option value="{{ $l->id }}" @selected($line?->id === $l->id)>{{ $l->name }}</option>@endforeach
                     </select>
                 </div>
                 <div class="col-md-2 mb-2"><button type="submit" class="btn btn-sm ui-act ui-act-filter"><i class="fa-solid fa-arrow-right"></i> Load</button></div>
             </form>
 
-            @if(! $line)
-                <p class="text-muted">Pick the date and the line, then <strong>Load</strong>: the line's operators (HR → Floor / Line) come with their last target and position.</p>
+            @if(! $line && ! $all)
+                <p class="text-muted">Pick the date and the line (or <strong>All lines</strong>), then <strong>Load</strong>: the operators come with their last target and position.</p>
             @else
                 <div class="d-flex flex-wrap align-items-center mb-2" style="gap:12px">
                     <div class="custom-control custom-switch">
@@ -60,21 +60,22 @@
                         <select id="opAddEmp" class="form-control form-control-sm" style="width:260px"></select>
                         <button type="button" class="btn btn-sm ui-act ui-act-create ml-1" id="opAddBtn"><i class="fa-solid fa-user-plus"></i> Add operator</button>
                     </div>
+                    @if($all)<input type="search" id="opFind" class="form-control form-control-sm" style="width:200px" placeholder="Find ID or name">@endif
                     <span class="small text-muted">Green ≥ {{ $settings['green'] }}% · Yellow ≥ {{ $settings['yellow'] }}% · Red below</span>
                 </div>
 
                 <form method="POST" action="{{ route('msfl.production.operator-production.store') }}" id="opForm">
                     @csrf
                     <input type="hidden" name="date" value="{{ $date->toDateString() }}">
-                    <input type="hidden" name="line_id" value="{{ $line->id }}">
+                    <input type="hidden" name="line_id" value="{{ $all ? 'all' : $line->id }}">
                     <input type="hidden" name="hourly_on" id="opHourlyOn" value="{{ $hourlyOn ? 1 : 0 }}">
                     <div class="table-responsive">
                         <table class="table table-bordered table-sm op-entry {{ $hourlyOn ? 'op-hourly' : '' }}" id="opEntry">
                             <thead>
                                 <tr>
-                                    <th>#</th><th>ID</th><th>Name</th><th>Position / Operation</th><th class="text-right">Target</th>
+                                    <th>#</th><th>ID</th><th>Name</th>@if($all)<th>Line</th>@endif<th>Position / Operation</th><th class="text-right">Target</th>
                                     @foreach($hours as $h => $label)<th class="op-h text-center small">{{ $label }}</th>@endforeach
-                                    <th class="text-right">Output</th><th class="text-right">Achv. %</th><th>Zone</th><th>Remarks</th>
+                                    <th class="text-right">Output</th><th class="text-right">Achv. %</th><th>Zone</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -84,10 +85,17 @@
                                         $n = 'rows[' . $r['id'] . ']';
                                         $hourly = $o['hourly'] ?? $r['hourly'];
                                     @endphp
-                                    <tr class="{{ $r['saved'] ? 'op-saved' : '' }}" data-row>
+                                    <tr class="{{ $r['saved'] ? 'op-saved' : '' }}" data-row data-find="{{ mb_strtolower($r['code'] . ' ' . $r['name']) }}">
                                         <td>{{ $i + 1 }}</td>
                                         <td><strong>{{ $r['code'] }}</strong></td>
                                         <td>{{ $r['name'] }}@if($r['other_line'])<br><small class="text-danger">saved on {{ $r['other_line'] }} — saving moves it here</small>@endif</td>
+                                        @if($all)
+                                            @php $lineSel = (string) ($o['line_id'] ?? $r['line_id']); @endphp
+                                            <td><select name="{{ $n }}[line_id]" class="form-control form-control-sm" style="min-width:140px;height:28px;padding:2px 4px">
+                                                <option value="">—</option>
+                                                @foreach($lines as $l)<option value="{{ $l->id }}" @selected($lineSel === (string) $l->id)>{{ $l->name }}</option>@endforeach
+                                            </select></td>
+                                        @endif
                                         <td><input type="text" name="{{ $n }}[position]" class="form-control op-pos" list="opOps" maxlength="150" value="{{ $o['position'] ?? $r['position'] }}" placeholder="{{ $r['designation'] }}"></td>
                                         <td>
                                             <input type="number" min="0" name="{{ $n }}[target]" class="form-control op-num" data-target value="{{ $o['target'] ?? $r['target'] }}">
@@ -99,10 +107,9 @@
                                         <td><input type="number" min="0" name="{{ $n }}[output]" class="form-control op-num" data-output value="{{ $o['output'] ?? $r['output'] }}"></td>
                                         <td class="text-right" data-pct></td>
                                         <td data-zone></td>
-                                        <td><input type="text" name="{{ $n }}[remarks]" class="form-control op-rem" maxlength="255" value="{{ $o['remarks'] ?? $r['remarks'] }}"></td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="{{ 9 + count($hours) }}" class="text-muted text-center">No operator on this line yet. Set the line on the employee in HR (Floor / Line), or add operators by ID above.</td></tr>
+                                    <tr><td colspan="{{ ($all ? 9 : 8) + count($hours) }}" class="text-muted text-center">No operator {{ $all ? 'found' : 'on this line yet' }}. Set the line on the employee in HR (Floor / Line), or add operators by ID above.</td></tr>
                                 @endforelse
                             </tbody>
                         </table>
@@ -114,8 +121,9 @@
                 </form>
                 <p class="small text-muted mt-2 mb-0">
                     Write the pieces from the operators' books: the day's <strong>Output</strong>, or switch on <strong>Hourly entry</strong> and fill the hours (any time, as often as needed; Output = the hours added up).
+                    @if($all) <strong>All lines</strong>: every operator (HR designation "Operator") — pick each one's <strong>Line</strong> once; it comes back the next days. @endif
                     <strong>Target</strong> and <strong>Position</strong> come from the operator's last entry — change them and the new ones carry on from this day.
-                    An operator with an empty Output is not saved (an earlier saved one is removed@unless($canDelete) — needs the Delete permission@endunless).
+                    An operator with an empty Output is not saved (an earlier saved one is removed{{ $canDelete ? "" : " — needs the Delete permission" }}).
                     @unless($canEdit) Changing a saved operator needs the Edit permission. @endunless
                 </p>
             @endif
@@ -123,7 +131,7 @@
     </div>
 </div>
 @include('merchandising-sfl::admin.partials.select2-init')
-@if($line)
+@if($line || $all)
 @push('js')
 <script>
     (function () {
@@ -165,6 +173,12 @@
             if (next) { next.focus(); next.select(); }
         });
 
+        // All lines: find a row by ID or name.
+        var find = document.getElementById('opFind');
+        if (find) find.addEventListener('input', function () {
+            var q = find.value.trim().toLowerCase();
+            table.querySelectorAll('tr[data-row]').forEach(function (tr) { tr.style.display = !q || tr.dataset.find.indexOf(q) >= 0 ? '' : 'none'; });
+        });
         // Add operator by ID / name: the page reloads with them on the list (typed figures are kept only after Save).
         $('#opAddEmp').select2({
             width: '260px', placeholder: 'Operator ID or name', minimumInputLength: 1,
@@ -179,7 +193,7 @@
             if (add.indexOf(String(id)) < 0) add.push(id);
             u.searchParams.set('add', add.join(','));
             u.searchParams.set('date', @json($date->toDateString()));
-            u.searchParams.set('line_id', @json($line->id));
+            u.searchParams.set('line_id', @json($all ? 'all' : $line->id));
             location.href = u.toString();
         });
     })();

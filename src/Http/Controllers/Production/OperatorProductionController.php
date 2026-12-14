@@ -55,14 +55,16 @@ class OperatorProductionController extends Controller
     {
         $this->authorize(self::P . 'add');
         $date = $this->day($request->input('date'));
-        $line = $request->filled('line_id') ? Line::query()->find($request->integer('line_id')) : null;
+        $all = $request->input('line_id') === 'all';
+        $line = ! $all && $request->filled('line_id') ? Line::query()->find($request->integer('line_id')) : null;
         $extra = array_filter(array_map('intval', explode(',', (string) $request->input('add', ''))));
 
         return view('merchandising-sfl::admin.production.operator.entry', [
             'date' => $date,
             'line' => $line,
+            'all' => $all,
             'lines' => Lookups::lines(),
-            'rows' => $line ? $this->op->entryRows($date, $line, $extra) : collect(),
+            'rows' => $line || $all ? $this->op->entryRows($date, $line, $extra) : collect(),
             'hours' => OperatorProduction::hours(),
             'settings' => $this->op->settings(),
             'canEdit' => (bool) $request->user()?->can(self::P . 'edit'),
@@ -73,9 +75,10 @@ class OperatorProductionController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $this->authorize(self::P . 'add');
-        $request->validate(['date' => ['required', 'date', 'before_or_equal:today'], 'line_id' => ['required', 'integer'], 'rows' => ['array']]);
+        $request->validate(['date' => ['required', 'date', 'before_or_equal:today'], 'line_id' => ['required'], 'rows' => ['array']]);
         $date = $this->day($request->input('date'));
-        $line = Line::query()->findOrFail($request->integer('line_id'));
+        $all = $request->input('line_id') === 'all';
+        $line = $all ? null : Line::query()->findOrFail($request->integer('line_id'));
 
         [$added, $changed, $removed, $errors] = $this->op->save($date, $line, (array) $request->input('rows', []),
             (bool) $request->user()?->can(self::P . 'edit'), (bool) $request->user()?->can(self::P . 'delete'));
@@ -85,7 +88,7 @@ class OperatorProductionController extends Controller
 
         $msg = collect(['added' => $added, 'changed' => $changed, 'removed' => $removed])->filter()->map(fn ($n, $k) => "{$n} {$k}")->implode(', ');
 
-        return redirect()->route('msfl.production.operator-production.entry', ['date' => $date->toDateString(), 'line_id' => $line->id])
+        return redirect()->route('msfl.production.operator-production.entry', ['date' => $date->toDateString(), 'line_id' => $all ? 'all' : $line->id])
             ->with('success', $msg ? 'Saved: ' . $msg . '.' : 'Nothing changed.');
     }
 
