@@ -16,7 +16,7 @@
             + '<div class="op-card-info">'
             + '<div class="op-k">ID</div><div class="op-v op-v-id">' + esc(r.code) + '</div>'
             + '<div class="op-k">Name</div><div class="op-v op-v-name">' + esc(r.name) + '</div>'
-            + '<div class="op-k">Position</div><div class="op-v">' + esc(r.position || '—') + '</div>'
+            + '<div class="op-k">Process</div><div class="op-v">' + esc(r.position || '—') + '</div>'
             + '</div></div>'
             + '<div class="op-boxes">'
             + '<div class="op-box"><div class="op-box-k">' + esc(o.targetLabel || 'Target') + '</div><div class="op-box-v">' + num(r.target) + '</div></div>'

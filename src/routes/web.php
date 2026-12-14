@@ -203,6 +203,10 @@ Route::middleware($route['middleware'] ?? ['web', 'auth'])
                 Route::post('entry', 'store')->name('store');
                 Route::get('employees', 'employees')->name('employees');
                 Route::post('settings', 'settings')->name('settings');
+                Route::get('processes', 'processes')->name('processes');
+                Route::post('processes', 'processStore')->name('processes.store');
+                Route::put('processes/{process}', 'processUpdate')->name('processes.update');
+                Route::delete('processes/{process}', 'processDestroy')->name('processes.destroy');
             });
 
             // Sewing, line by line: board (Daily Production), line input, hourly output.

@@ -33,7 +33,7 @@
     <table class="op-print">
         <thead>
             <tr>
-                <th>#</th><th>ID</th><th>Name</th><th>Line</th><th>Position</th>
+                <th>#</th><th>ID</th><th>Name</th><th>Line</th><th>Process Name</th>
                 @unless($oneDay)<th class="text-right">Days</th>@endunless
                 <th class="text-right">Target</th><th class="text-right">Output</th><th class="text-right">Achv. %</th><th>Zone</th>
             </tr>

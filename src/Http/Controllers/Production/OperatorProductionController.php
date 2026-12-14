@@ -8,7 +8,11 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use ME\MerchandisingSfl\Http\Controllers\Controller;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use ME\MerchandisingSfl\Models\Line;
+use ME\MerchandisingSfl\Models\Production\OperatorOutput;
+use ME\MerchandisingSfl\Models\Production\ProcessName;
 use ME\MerchandisingSfl\Services\OperatorProduction;
 use ME\MerchandisingSfl\Support\Lookups;
 
@@ -88,6 +92,7 @@ class OperatorProductionController extends Controller
             'hours' => OperatorProduction::hours(),
             'settings' => $this->op->settings(),
             'designations' => $this->op->designations(),
+            'processes' => ProcessName::query()->orderBy('name')->pluck('name'),
             'canEdit' => (bool) $request->user()?->can(self::P . 'edit'),
             'canDelete' => (bool) $request->user()?->can(self::P . 'delete'),
         ]);
@@ -134,6 +139,58 @@ class OperatorProductionController extends Controller
         $this->op->saveSettings($request->only(['top_n', 'seconds', 'per_slide', 'green', 'yellow']));
 
         return back()->with('success', 'Settings saved.');
+    }
+
+    // ------------------------------------------------ Process List (popup on the report page, AJAX)
+
+    public function processes(): JsonResponse
+    {
+        $this->authorize(self::P . 'settings');
+
+        return response()->json(ProcessName::query()->orderBy('name')->get(['id', 'name']));
+    }
+
+    public function processStore(Request $request): JsonResponse
+    {
+        $this->authorize(self::P . 'settings');
+        $name = $this->processName($request);
+        $p = ProcessName::create(['name' => $name, 'created_by' => auth()->id()]);
+
+        return response()->json(['id' => $p->id, 'name' => $p->name, 'message' => 'Process added.']);
+    }
+
+    /** A renamed process is renamed on the saved rows too (so the new name carries on). */
+    public function processUpdate(Request $request, ProcessName $process): JsonResponse
+    {
+        $this->authorize(self::P . 'settings');
+        $name = $this->processName($request, $process->id);
+        $old = $process->name;
+        DB::transaction(function () use ($process, $name, $old) {
+            $process->update(['name' => $name, 'updated_by' => auth()->id()]);
+            if ($old !== $name) {
+                OperatorOutput::query()->where('position', $old)->update(['position' => $name]);
+            }
+        });
+
+        return response()->json(['id' => $process->id, 'name' => $name, 'message' => 'Process renamed.']);
+    }
+
+    /** Off the list only: the days already saved keep the name. */
+    public function processDestroy(ProcessName $process): JsonResponse
+    {
+        $this->authorize(self::P . 'settings');
+        $process->delete();
+
+        return response()->json(['message' => 'Process deleted.']);
+    }
+
+    private function processName(Request $request, ?int $ignore = null): string
+    {
+        $request->merge(['name' => preg_replace('/\s+/u', ' ', trim((string) $request->input('name')))]);
+        $request->validate(['name' => ['required', 'string', 'max:150', Rule::unique('msfl_prod_processes', 'name')->ignore($ignore)]],
+            ['name.unique' => 'This process is already on the list.']);
+
+        return $request->input('name');
     }
 
     /** From–To of the report; one day (today) by default. */

@@ -697,11 +697,12 @@ class PageHelp
             ],
             'production.operator-production' => [
                 'title' => 'Operator Production',
-                'what' => 'প্রতিদিন কোন operator কত pcs করল তার হিসাব। Operator-রা খাতায় হাতে লেখে, একজন এখানে তোলে — দিনের মোট, বা <strong>Hourly entry</strong> চালু করে ঘণ্টায় ঘণ্টায়। <strong>Target</strong> আর <strong>Position</strong> IE একবার লিখলেই পরের দিনগুলোতে আপনা থেকে আসে, বদলালে সেদিন থেকে নতুনটা চলে। Achievement % = Output ÷ Target × 100, তা থেকে Green / Yellow / Red zone।',
+                'what' => 'প্রতিদিন কোন operator কত pcs করল তার হিসাব। Operator-রা খাতায় হাতে লেখে, একজন এখানে তোলে — দিনের মোট, বা <strong>Hourly entry</strong> চালু করে ঘণ্টায় ঘণ্টায়। <strong>Target</strong> আর <strong>Process Name</strong> IE একবার লিখলেই পরের দিনগুলোতে আপনা থেকে আসে, বদলালে সেদিন থেকে নতুনটা চলে। Achievement % = Output ÷ Target × 100, তা থেকে Green / Yellow / Red zone।',
                 'steps' => [
                     '<strong>Entry</strong>: তারিখ আর Line বেছে Load — HR-এ যাদের Floor / Line এই line, তারা আসে; <strong>All lines</strong> বাছলে সব Operator আসে, প্রতিজনের Line একবার বেছে দিন (পরের দিন নিজে আসে)। অন্য কাউকে <strong>Add operator</strong> দিয়ে ID লিখে যোগ করুন। Output (বা ঘণ্টা) লিখে <strong>Save</strong>।',
                     'Report: একদিন বা <strong>From – To</strong> দিয়ে Filter — প্রতি operator-এর মোট Target, Output, %, Zone। কোনো সারিতে click করলে operator-এর card দেখায়।',
                     '<strong>Full Screen</strong>: TV-তে operator-দের card একটা একটা করে ডান থেকে বামে আসে। কতজন (top), কোন ক্রমে, কত সেকেন্ড, কোন দিন (গতকাল / আজ), কোন line / zone, আর zone-এর % — সব <strong>Settings</strong>-এ।',
+                    '<strong>Process List</strong> (Settings-এর পাশে): Entry-তে যে Process Name বাছা হয় তার list — এখানে Add, Edit (নাম বদলালে আগের entry-তেও বদলায়), Delete (শুধু list থেকে যায়, আগের দিনের entry-তে নাম থাকে)।',
                 ],
                 'example' => 'ID 4146 Hira, Front Rise Hook & Eye Close: Target 800, Output 510 → 64% → Red Zone (70%-এর নিচে)। Zone: 85% বা বেশি Green, 70% থেকে 85%-এর নিচে Yellow, 70%-এর নিচে Red (Settings-এ বদলানো যায়)।',
                 'before' => 'HR → Employee (Floor / Line, ছবি)',

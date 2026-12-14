@@ -29,6 +29,7 @@
                 <a href="{{ route('msfl.production.operator-production.print', request()->only('from', 'to', 'line_id', 'zone')) }}" target="_blank" class="btn btn-sm ui-act ui-act-print" title="Print"><i class="fa-solid fa-print"></i> Print</a>
                 @if($canSettings)
                     <button type="button" class="btn btn-sm ui-act ui-act-nav" data-toggle="modal" data-target="#opSettings" title="Settings"><i class="fa-solid fa-gear"></i> Settings</button>
+                    <button type="button" class="btn btn-sm ui-act ui-act-nav" data-toggle="modal" data-target="#opProcModal" title="Process List"><i class="fa-solid fa-list-check"></i> Process List</button>
                 @endif
                 @if($canFull)
                     <button type="button" class="btn btn-sm btn-dark" id="opFsOpen" title="Full screen (F)"><i class="fa-solid fa-expand"></i> Full Screen</button>
@@ -71,7 +72,7 @@
                 <table class="table table-bordered table-sm align-middle op-table">
                     <thead>
                         <tr>
-                            <th style="width:40px">#</th><th>ID</th><th>Name</th><th>Line</th><th>Position</th>
+                            <th style="width:40px">#</th><th>ID</th><th>Name</th><th>Line</th><th>Process Name</th>
                             @unless($oneDay)<th class="text-right">Days</th>@endunless
                             <th class="text-right">Target</th><th class="text-right">Output</th><th class="text-right">Achv. %</th><th>Zone</th>
                         </tr>
@@ -152,6 +153,33 @@
                     </div>
                     <div class="modal-footer"><button type="button" class="btn btn-light btn-sm" data-dismiss="modal">Cancel</button><button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-floppy-disk"></i> Save</button></div>
                 </form>
+            </div>
+        </div>
+
+        {{-- Process List: the Process Names picked on the Entry page — add / rename / delete here (AJAX). --}}
+        <div class="modal fade" id="opProcModal" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header"><h5 class="modal-title"><i class="fa-solid fa-list-check"></i> Process List</h5><button type="button" class="close" data-dismiss="modal">&times;</button></div>
+                    <div class="modal-body">
+                        <form id="opProcAdd" class="d-flex mb-2" style="gap:6px">
+                            <input type="text" id="opProcNew" class="form-control form-control-sm" maxlength="150" placeholder="New process name" required>
+                            <button type="submit" class="btn btn-sm ui-act ui-act-create text-nowrap"><i class="fa-solid fa-plus"></i> Add</button>
+                        </form>
+                        <div class="d-flex justify-content-between align-items-center mb-2" style="gap:6px">
+                            <input type="search" id="opProcFind" class="form-control form-control-sm" style="max-width:260px" placeholder="Search">
+                            <span class="small text-muted" id="opProcCount"></span>
+                        </div>
+                        <div id="opProcMsg" class="small mb-2"></div>
+                        <div style="max-height:55vh;overflow:auto">
+                            <table class="table table-sm table-bordered mb-0">
+                                <thead><tr><th style="width:50px">#</th><th>Process Name</th><th style="width:110px"></th></tr></thead>
+                                <tbody id="opProcBody"><tr><td colspan="3" class="text-muted text-center">Loading…</td></tr></tbody>
+                            </table>
+                        </div>
+                        <p class="small text-muted mt-2 mb-0">A renamed process is renamed on the saved entries too. A deleted one goes off this list only — the days already saved keep it.</p>
+                    </div>
+                </div>
             </div>
         </div>
     @endif
@@ -271,6 +299,67 @@
         @endif
     })();
 </script>
+@if($canSettings)
+<script>
+    (function () {
+        var base = @json(route('msfl.production.operator-production.processes')), token = @json(csrf_token());
+        var body = document.getElementById('opProcBody'), msg = document.getElementById('opProcMsg'), find = document.getElementById('opProcFind');
+        var list = [], loaded = false;
+        var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+        function say(text, ok) { msg.className = 'small mb-2 ' + (ok ? 'text-success' : 'text-danger'); msg.textContent = text || ''; }
+        function call(method, url, data) {
+            return fetch(url, { method: method, headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json', 'Content-Type': 'application/json' }, body: data ? JSON.stringify(data) : undefined })
+                .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j.errors && j.errors.name && j.errors.name[0]) || j.message || 'Failed.'); return j; }); });
+        }
+        function draw() {
+            var q = find.value.trim().toLowerCase(), n = 0, html = '';
+            list.forEach(function (p) {
+                if (q && p.name.toLowerCase().indexOf(q) < 0) return;
+                n++;
+                html += '<tr data-id="' + p.id + '"><td>' + n + '</td><td data-name>' + esc(p.name) + '</td><td class="text-center text-nowrap">'
+                    + '<button type="button" class="btn btn-sm btn-outline-primary py-0" data-edit title="Edit"><i class="fa-solid fa-pen"></i></button> '
+                    + '<button type="button" class="btn btn-sm btn-outline-danger py-0" data-del title="Delete"><i class="fa-solid fa-trash"></i></button></td></tr>';
+            });
+            body.innerHTML = html || '<tr><td colspan="3" class="text-muted text-center">' + (list.length ? 'Nothing found.' : 'No process yet — add the first one above.') + '</td></tr>';
+            document.getElementById('opProcCount').textContent = list.length + ' process' + (list.length === 1 ? '' : 'es');
+        }
+        function sort() { list.sort(function (a, b) { return a.name.localeCompare(b.name); }); }
+        function load() { return call('GET', base).then(function (j) { list = j; loaded = true; draw(); }).catch(function (e) { say(e.message); }); }
+        $('#opProcModal').on('shown.bs.modal', function () { if (!loaded) load(); document.getElementById('opProcNew').focus(); });
+        find.addEventListener('input', draw);
+        document.getElementById('opProcAdd').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var input = document.getElementById('opProcNew');
+            call('POST', base, { name: input.value }).then(function (j) { list.push({ id: j.id, name: j.name }); sort(); input.value = ''; draw(); say(j.message, true); input.focus(); })
+                .catch(function (e) { say(e.message); });
+        });
+        body.addEventListener('click', function (e) {
+            var tr = e.target.closest('tr[data-id]');
+            if (!tr) return;
+            var id = +tr.dataset.id, p = list.find(function (x) { return x.id === id; }), cell = tr.querySelector('[data-name]');
+            if (e.target.closest('[data-edit]')) {
+                cell.innerHTML = '<div class="d-flex" style="gap:4px"><input type="text" class="form-control form-control-sm" maxlength="150" data-input>'
+                    + '<button type="button" class="btn btn-sm btn-success py-0" data-save><i class="fa-solid fa-check"></i></button>'
+                    + '<button type="button" class="btn btn-sm btn-light py-0" data-cancel><i class="fa-solid fa-xmark"></i></button></div>';
+                var inp = cell.querySelector('[data-input]'); inp.value = p.name; inp.focus();
+            } else if (e.target.closest('[data-cancel]')) {
+                draw();
+            } else if (e.target.closest('[data-save]')) {
+                call('PUT', base + '/' + id, { name: cell.querySelector('[data-input]').value }).then(function (j) { p.name = j.name; sort(); draw(); say(j.message, true); })
+                    .catch(function (e) { say(e.message); });
+            } else if (e.target.closest('[data-del]')) {
+                if (!confirm('Delete "' + p.name + '" from the list?')) return;
+                call('DELETE', base + '/' + id).then(function (j) { list = list.filter(function (x) { return x.id !== id; }); draw(); say(j.message, true); })
+                    .catch(function (e) { say(e.message); });
+            }
+        });
+        body.addEventListener('keydown', function (e) {
+            if (e.target.matches('[data-input]') && e.key === 'Enter') { e.preventDefault(); e.target.closest('tr').querySelector('[data-save]').click(); }
+            if (e.target.matches('[data-input]') && e.key === 'Escape') { e.stopPropagation(); draw(); }
+        });
+    })();
+</script>
+@endif
 @if($canFull)
     <script type="application/json" id="opSlidesData">{!! json_encode(['slides' => $slideRows, 'seconds' => (int) $settings['seconds'], 'per' => (int) $settings['per_slide'], 'day' => $slideDay?->format('d-m-Y'), 'targetLabel' => $slideDay?->isToday() ? "Today's Target" : "Yesterday's Target"], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
 @endif

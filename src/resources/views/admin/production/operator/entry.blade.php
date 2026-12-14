@@ -5,7 +5,6 @@
 @endsection
 
 @php
-    $operations = \Illuminate\Support\Facades\DB::table('msfl_operations')->whereNull('deleted_at')->orderBy('name')->distinct()->limit(2000)->pluck('name');
     // Hourly columns open by default once any operator of this day was entered by the hour.
     $hourlyOn = old('hourly_on') !== null ? (bool) old('hourly_on') : $rows->contains(fn ($r) => ! empty($r['hourly']));
     $old = old('rows', []);
@@ -22,6 +21,8 @@
         .op-entry .op-num { width: 80px; text-align: right; }
         .op-entry .op-hr { width: 58px; text-align: right; padding: 2px 4px !important; }
         .op-entry .op-pos { min-width: 190px; }
+        .op-entry .select2-container .select2-selection--single { height: 28px; }
+        .op-entry .select2-container .select2-selection__rendered { line-height: 26px; font-size: 13px; }
         .op-entry .op-h { background: #fff8e6; }
         .op-entry:not(.op-hourly) .op-h { display: none; }
         .op-entry .op-carried { font-size: 10px; color: #64748b; display: block; line-height: 1; }
@@ -52,7 +53,7 @@
             </form>
 
             @if(! $line && ! $all)
-                <p class="text-muted">Pick the date and the line (or <strong>All lines</strong>), then <strong>Load</strong>: the operators come with their last target and position.</p>
+                <p class="text-muted">Pick the date and the line (or <strong>All lines</strong>), then <strong>Load</strong>: the operators come with their last target and process.</p>
             @else
                 <div class="d-flex flex-wrap align-items-center mb-2" style="gap:12px">
                     <div class="custom-control custom-switch">
@@ -80,7 +81,7 @@
                         <table class="table table-bordered table-sm op-entry {{ $hourlyOn ? 'op-hourly' : '' }}" id="opEntry">
                             <thead>
                                 <tr>
-                                    <th>#</th><th>ID</th><th>Name</th>@if($all)<th>Line</th>@endif<th>Position / Operation</th><th class="text-right">Target</th>
+                                    <th>#</th><th>ID</th><th>Name</th>@if($all)<th>Line</th>@endif<th>Process Name</th><th class="text-right">Target</th>
                                     @foreach($hours as $h => $label)<th class="op-h text-center small">{{ $label }}</th>@endforeach
                                     <th class="text-right">Output</th><th class="text-right">Achv. %</th><th>Zone</th><th></th>
                                 </tr>
@@ -103,7 +104,12 @@
                                                 @foreach($lines as $l)<option value="{{ $l->id }}" @selected($lineSel === (string) $l->id)>{{ $l->name }}</option>@endforeach
                                             </select></td>
                                         @endif
-                                        <td><input type="text" name="{{ $n }}[position]" class="form-control op-pos" list="opOps" maxlength="150" value="{{ $o['position'] ?? $r['position'] }}" placeholder="{{ $r['designation'] }}"></td>
+                                        @php $proc = (string) ($o['position'] ?? $r['position']); @endphp
+                                        <td><select name="{{ $n }}[position]" class="form-control op-pos op-proc">
+                                            <option value="">—</option>
+                                            @if($proc !== '' && ! $processes->contains($proc))<option value="{{ $proc }}" selected>{{ $proc }} (not on the list)</option>@endif
+                                            @foreach($processes as $pn)<option value="{{ $pn }}" @selected($proc === $pn)>{{ $pn }}</option>@endforeach
+                                        </select></td>
                                         <td>
                                             <input type="number" min="0" name="{{ $n }}[target]" class="form-control op-num" data-target value="{{ $o['target'] ?? $r['target'] }}">
                                             @if($r['carried'])<span class="op-carried">last target</span>@endif
@@ -120,12 +126,11 @@
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="{{ ($all ? 10 : 9) + count($hours) }}" class="text-muted text-center">No operator {{ $all ? 'yet' : 'on this line yet' }}. Search above (ID, name, contact; filter by designation), pick them and press <strong>Add</strong> — then set the line, position and target and <strong>Save</strong>; they come back every day.</td></tr>
+                                    <tr><td colspan="{{ ($all ? 10 : 9) + count($hours) }}" class="text-muted text-center">No operator {{ $all ? 'yet' : 'on this line yet' }}. Search above (ID, name, contact; filter by designation), pick them and press <strong>Add</strong> — then set the line, process and target and <strong>Save</strong>; they come back every day.</td></tr>
                                 @endforelse
                             </tbody>
                         </table>
                     </div>
-                    <datalist id="opOps">@foreach($operations as $op)<option value="{{ $op }}">@endforeach</datalist>
                     @if($rows->isNotEmpty())
                         <div class="text-right"><button type="submit" class="btn btn-sm btn-success"><i class="fa-solid fa-floppy-disk"></i> Save</button></div>
                     @endif
@@ -134,8 +139,8 @@
                     Write the pieces from the operators' books: the day's <strong>Output</strong>, or switch on <strong>Hourly entry</strong> and fill the hours (any time, as often as needed; Output = the hours added up).
                     Operators are added with the search box (ID, name or contact; filter by designation) — after <strong>Save</strong> they stay on the list.
                     @if($all) Pick each one's <strong>Line</strong> once; it comes back the next days. @endif
-                    <strong>Target</strong> and <strong>Position</strong> come from the operator's last entry — change them and the new ones carry on from this day.
-                    Without Output, a changed Line / Position / Target is still saved for the next days (not counted as production); clearing a saved Output removes that day's figures{{ $canDelete ? "" : " (needs the Delete permission)" }}.
+                    <strong>Target</strong> and <strong>Process Name</strong> come from the operator's last entry — change them and the new ones carry on from this day.
+                    Without Output, a changed Line / Process / Target is still saved for the next days (not counted as production); clearing a saved Output removes that day's figures{{ $canDelete ? "" : " (needs the Delete permission)" }}.
                     Added someone by mistake? Press <strong>&times;</strong> on the row: one not saved yet goes at once; a saved one goes on <strong>Save</strong> and is not listed from this day (add again to bring back){{ $canDelete ? "" : " — one with this day's Output needs the Delete permission" }}.
                     @unless($canEdit) Changing a saved operator needs the Edit permission. @endunless
                 </p>
@@ -206,6 +211,10 @@
             btn.title = off ? 'Keep on the list' : 'Remove from the list';
             dirty = true;
         });
+
+        // Process Name: searchable, from the Process List (report page → Process List).
+        $(table).find('select.op-proc').select2({ width: '240px', placeholder: '—', allowClear: true })
+            .on('change', function () { dirty = true; });
 
         // All lines: find a row by ID or name.
         var find = document.getElementById('opFind');
