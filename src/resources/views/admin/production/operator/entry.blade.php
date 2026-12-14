@@ -40,7 +40,6 @@
                 <div class="col-md-3 mb-2">
                     <label class="small mb-1">Line</label>
                     <select name="line_id" class="form-control form-control-sm msfl-select2" required>
-                        <option value="">— Select line —</option>
                         <option value="all" @selected($all)>All lines</option>
                         @foreach($lines as $l)<option value="{{ $l->id }}" @selected($line?->id === $l->id)>{{ $l->name }}</option>@endforeach
                     </select>

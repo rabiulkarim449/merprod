@@ -55,8 +55,9 @@ class OperatorProductionController extends Controller
     {
         $this->authorize(self::P . 'add');
         $date = $this->day($request->input('date'));
-        $all = $request->input('line_id') === 'all';
-        $line = ! $all && $request->filled('line_id') ? Line::query()->find($request->integer('line_id')) : null;
+        // No line picked (or "all") = All lines, opened straight away.
+        $line = $request->filled('line_id') && $request->input('line_id') !== 'all' ? Line::query()->find($request->integer('line_id')) : null;
+        $all = ! $line;
         $extra = array_filter(array_map('intval', explode(',', (string) $request->input('add', ''))));
 
         return view('merchandising-sfl::admin.production.operator.entry', [
