@@ -1,5 +1,6 @@
 {{--
     Daily Hourly Production Report table (screen and print). props: board (SewingBoard::rows), slots, breakHour, print (bool)
+    Input Qty = all input to the line for that PO up to this day.
     Three rows per line × PO: Output, Efficiency %, DHU % for every hour; grand total the same over all lines.
 --}}
 @php
@@ -13,7 +14,7 @@
 <table class="{{ $print ? 'report-table' : 'table table-bordered table-sm align-middle' }} hr-table">
     <thead>
         <tr>
-            <th rowspan="2">Line</th><th rowspan="2">Buyer</th><th rowspan="2">Style</th><th rowspan="2" class="text-right">Order Qty</th>
+            <th rowspan="2">Line</th><th rowspan="2">Buyer</th><th rowspan="2">Style</th><th rowspan="2" class="text-right">Order Qty</th><th rowspan="2" class="text-right" title="Total input given to this line for this style · color, up to this day">Input Qty</th>
             <th rowspan="2" class="text-right">Man Power</th><th rowspan="2" class="text-right">SMV</th><th rowspan="2">Input Start Date</th>
             <th rowspan="2" class="text-right">Running Day</th><th rowspan="2" class="text-right">Target Eff %</th><th rowspan="2" class="text-right">Hourly Target</th>
             <th rowspan="2">Process</th>
@@ -39,6 +40,7 @@
                         <td rowspan="3">{{ $po->order->buyer->name ?? '-' }}</td>
                         <td rowspan="3">{{ $po->style->style_no ?? '-' }}@if($po->color)<br><small>{{ $po->color->name }}</small>@endif</td>
                         <td rowspan="3" class="text-right">{{ number_format($po->po_qty) }}</td>
+                        <td rowspan="3" class="text-right" title="Today: {{ number_format($row['today_input']) }}">{{ $row['input'] ? number_format($row['input']) : '-' }}</td>
                         <td rowspan="3" class="text-right hr-big">{{ $row['manpower'] }}</td>
                         <td rowspan="3" class="text-right">{{ $num($row['smv']) }}</td>
                         <td rowspan="3" class="text-nowrap">{{ $row['input_start']?->format('d-M-y') ?? '-' }}</td>
@@ -68,7 +70,7 @@
                 </tr>
             @endforeach
         @empty
-            <tr><td colspan="{{ 13 + count($slots) }}" class="text-center text-muted">No sewing production on this day.</td></tr>
+            <tr><td colspan="{{ 14 + count($slots) }}" class="text-center text-muted">No sewing production on this day.</td></tr>
         @endforelse
     </tbody>
     @if($rows->isNotEmpty())
@@ -77,6 +79,7 @@
                 <tr>
                     @if($loop->first)
                         <td rowspan="3" colspan="4" class="hr-big">Grand Total Output</td>
+                        <td rowspan="3" class="text-right">{{ number_format($rows->sum('input')) }}</td>
                         <td rowspan="3" class="text-right hr-big">{{ $totals['manpower'] }}</td>
                         <td rowspan="3" class="text-right">{{ $num($totals['smv'], 2) }}</td>
                         <td rowspan="3"></td><td rowspan="3"></td>
