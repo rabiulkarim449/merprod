@@ -124,17 +124,27 @@ class OperatorProduction
         } else {
             $ids = $ids->merge($recent->pluck('employee_id'));
         }
+        // Taken off the list (× on the Entry page): their latest row is a "removed" mark.
+        if ($recent->isNotEmpty()) {
+            $gone = OperatorOutput::query()->where('removed', true)->where(function ($q) use ($recent) {
+                foreach ($recent as $r) {
+                    $q->orWhere(fn ($w) => $w->where('employee_id', $r->employee_id)->whereDate('entry_date', $r->d));
+                }
+            })->pluck('employee_id')->map(fn ($id) => (int) $id);
+            $ids = $ids->map(fn ($id) => (int) $id)->diff($gone);
+        }
+        $listed = $ids->map(fn ($id) => (int) $id)->flip();
         $ids = $ids->merge(array_map('intval', $extraIds))->filter()->unique()->values();
         if ($ids->isEmpty()) {
             return collect();
         }
 
         $employees = $this->employees($ids->all());
-        $today = OperatorOutput::query()->with('line.floorLine')->whereDate('entry_date', $date)->whereIn('employee_id', $ids)->get()->keyBy('employee_id');
+        $today = OperatorOutput::query()->with('line.floorLine')->where('removed', false)->whereDate('entry_date', $date)->whereIn('employee_id', $ids)->get()->keyBy('employee_id');
         $carry = $this->carried($date, $ids->all());
         $hrLines = Line::query()->whereNotNull('hr_floor_line_id')->pluck('id', 'hr_floor_line_id');
 
-        return $employees->map(function ($e) use ($today, $carry, $line, $hrLines) {
+        return $employees->map(function ($e) use ($today, $carry, $line, $hrLines, $listed) {
             $row = $today->get($e['id']);
             $prev = $carry[$e['id']] ?? null;
 
@@ -148,6 +158,8 @@ class OperatorProduction
                 'output' => $row?->output,
                 'hourly' => $row?->hourly ?? [],
                 'carried' => ! $row && $prev,
+                // Only on the page because it was just added (not saved yet): × simply drops it.
+                'fresh' => ! $row && ! $listed->has((int) $e['id']),
             ];
         })->sortBy([['saved', 'desc'], ['code_sort', 'asc']])->values();
     }
@@ -169,8 +181,10 @@ class OperatorProduction
                 foreach ($latest as $emp => $d) {
                     $q->orWhere(fn ($w) => $w->where('employee_id', $emp)->whereDate('entry_date', $d));
                 }
-            })->get(['employee_id', 'position', 'target', 'line_id'])->each(function ($r) use (&$out) {
-                $out[$r->employee_id] = ['position' => $r->position, 'target' => $r->target, 'line_id' => $r->line_id];
+            })->get(['employee_id', 'position', 'target', 'line_id', 'removed'])->each(function ($r) use (&$out) {
+                if (! $r->removed) {
+                    $out[$r->employee_id] = ['position' => $r->position, 'target' => $r->target, 'line_id' => $r->line_id];
+                }
             });
         }
 
@@ -204,6 +218,29 @@ class OperatorProduction
                 continue;
             }
             $label = 'ID ' . ($codes[$empId] ?? $empId) . ': ';
+            $row = $existing->get($empId);
+            $marker = $row && $row->removed ? $row : null; // taken off earlier today
+            if ($marker) {
+                $row = null;
+            }
+
+            // × on the Entry page: off the list from this day (until added again).
+            if (! empty($in['remove'])) {
+                if ($row && $row->output !== null && ! $canDelete) {
+                    $errors[] = $label . 'removing an operator with a saved output needs the Delete permission.';
+                    continue;
+                }
+                $onHrLine = $line && ($floor[$empId] ?? null) && (int) ($hrLines[$floor[$empId]] ?? 0) === (int) $line->id;
+                $off = ['line_id' => null, 'position' => null, 'target' => null, 'output' => null, 'hourly' => null, 'removed' => true];
+                if (isset($carry[$empId]) || $onHrLine) {
+                    if (! $marker) {
+                        $plan[] = $row ? ['off', $row, $off] : ['offNew', $empId, $off];
+                    }
+                } elseif ($row) {
+                    $plan[] = ['delete', $row];
+                }
+                continue;
+            }
             $hourly = [];
             foreach ((array) ($in['hourly'] ?? []) as $h => $v) {
                 if (in_array((int) $h, $hours, true) && trim((string) $v) !== '') {
@@ -223,7 +260,6 @@ class OperatorProduction
                 }
             }
             $output = $hourly ? array_sum($hourly) : ($outRaw === '' ? null : (int) $outRaw);
-            $row = $existing->get($empId);
             $lineId = $line ? $line->id : ((int) ($in['line_id'] ?? 0) ?: null);
             if ($lineId !== null && ! $lineIds->has($lineId)) {
                 $lineId = null;
@@ -252,7 +288,8 @@ class OperatorProduction
                 if ($setup == $shown) {
                     continue;
                 }
-                $plan[] = $row ? ['update', $row, $setup + ['output' => null, 'hourly' => null]] : ['create', $empId, $setup + ['output' => null, 'hourly' => null]];
+                $plan[] = $row ? ['update', $row, $setup + ['output' => null, 'hourly' => null]]
+                    : ($marker ? ['update', $marker, $setup + ['output' => null, 'hourly' => null, 'removed' => false]] : ['create', $empId, $setup + ['output' => null, 'hourly' => null]]);
                 continue;
             }
 
@@ -278,7 +315,7 @@ class OperatorProduction
                 }
                 $plan[] = ['update', $row, $data];
             } else {
-                $plan[] = ['create', $empId, $data];
+                $plan[] = $marker ? ['update', $marker, $data + ['removed' => false]] : ['create', $empId, $data];
             }
         }
 
@@ -290,6 +327,12 @@ class OperatorProduction
             foreach ($plan as $step) {
                 if ($step[0] === 'delete') {
                     $step[1]->delete();
+                    $removed++;
+                } elseif ($step[0] === 'off') {
+                    $step[1]->update($step[2] + ['updated_by' => auth()->id()]);
+                    $removed++;
+                } elseif ($step[0] === 'offNew') {
+                    OperatorOutput::create($step[2] + ['entry_date' => $date->toDateString(), 'employee_id' => $step[1], 'created_by' => auth()->id()]);
                     $removed++;
                 } elseif ($step[0] === 'update') {
                     $step[1]->update($step[2] + ['updated_by' => auth()->id()]);

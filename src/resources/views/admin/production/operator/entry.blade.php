@@ -27,6 +27,10 @@
         .op-entry .op-carried { font-size: 10px; color: #64748b; display: block; line-height: 1; }
         .op-entry tr.op-saved td:first-child { box-shadow: inset 3px 0 0 #16a34a; }
         .op-entry input[readonly] { background: #eef2f6; }
+        .op-entry .op-x { padding: 0 7px; line-height: 22px; font-size: 13px; }
+        .op-entry tr.op-off td { background: #fdecec; color: #94a3b8; }
+        .op-entry tr.op-off td:not(:last-child) { text-decoration: line-through; }
+        .op-entry tr.op-off input, .op-entry tr.op-off select { opacity: .45; }
     </style>
 
     <div class="card">
@@ -78,7 +82,7 @@
                                 <tr>
                                     <th>#</th><th>ID</th><th>Name</th>@if($all)<th>Line</th>@endif<th>Position / Operation</th><th class="text-right">Target</th>
                                     @foreach($hours as $h => $label)<th class="op-h text-center small">{{ $label }}</th>@endforeach
-                                    <th class="text-right">Output</th><th class="text-right">Achv. %</th><th>Zone</th>
+                                    <th class="text-right">Output</th><th class="text-right">Achv. %</th><th>Zone</th><th></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -88,7 +92,7 @@
                                         $n = 'rows[' . $r['id'] . ']';
                                         $hourly = $o['hourly'] ?? $r['hourly'];
                                     @endphp
-                                    <tr class="{{ $r['saved'] ? 'op-saved' : '' }}" data-row data-find="{{ mb_strtolower($r['code'] . ' ' . $r['name']) }}">
+                                    <tr class="{{ $r['saved'] ? 'op-saved' : '' }}" data-row data-id="{{ $r['id'] }}" data-fresh="{{ $r['fresh'] ? 1 : 0 }}" data-find="{{ mb_strtolower($r['code'] . ' ' . $r['name']) }}">
                                         <td>{{ $i + 1 }}</td>
                                         <td><strong>{{ $r['code'] }}</strong></td>
                                         <td>{{ $r['name'] }}@if($r['other_line'])<br><small class="text-danger">saved on {{ $r['other_line'] }} — saving moves it here</small>@endif</td>
@@ -110,9 +114,13 @@
                                         <td><input type="number" min="0" name="{{ $n }}[output]" class="form-control op-num" data-output value="{{ $o['output'] ?? $r['output'] }}"></td>
                                         <td class="text-right" data-pct></td>
                                         <td data-zone></td>
+                                        <td class="text-center">
+                                            <input type="hidden" name="{{ $n }}[remove]" value="1" data-remove disabled>
+                                            <button type="button" class="btn btn-sm btn-outline-danger op-x" data-x title="Remove from the list">&times;</button>
+                                        </td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="{{ ($all ? 9 : 8) + count($hours) }}" class="text-muted text-center">No operator {{ $all ? 'yet' : 'on this line yet' }}. Search above (ID, name, contact; filter by designation), pick them and press <strong>Add</strong> — then set the line, position and target and <strong>Save</strong>; they come back every day.</td></tr>
+                                    <tr><td colspan="{{ ($all ? 10 : 9) + count($hours) }}" class="text-muted text-center">No operator {{ $all ? 'yet' : 'on this line yet' }}. Search above (ID, name, contact; filter by designation), pick them and press <strong>Add</strong> — then set the line, position and target and <strong>Save</strong>; they come back every day.</td></tr>
                                 @endforelse
                             </tbody>
                         </table>
@@ -128,6 +136,7 @@
                     @if($all) Pick each one's <strong>Line</strong> once; it comes back the next days. @endif
                     <strong>Target</strong> and <strong>Position</strong> come from the operator's last entry — change them and the new ones carry on from this day.
                     Without Output, a changed Line / Position / Target is still saved for the next days (not counted as production); clearing a saved Output removes that day's figures{{ $canDelete ? "" : " (needs the Delete permission)" }}.
+                    Added someone by mistake? Press <strong>&times;</strong> on the row: one not saved yet goes at once; a saved one goes on <strong>Save</strong> and is not listed from this day (add again to bring back){{ $canDelete ? "" : " — one with this day's Output needs the Delete permission" }}.
                     @unless($canEdit) Changing a saved operator needs the Edit permission. @endunless
                 </p>
             @endif
@@ -175,6 +184,27 @@
             var td = e.target.closest('td'), tr = td.parentElement, col = Array.prototype.indexOf.call(tr.children, td);
             var next = tr.nextElementSibling && tr.nextElementSibling.children[col] && tr.nextElementSibling.children[col].querySelector('input');
             if (next) { next.focus(); next.select(); }
+        });
+
+        // × : a just-added row goes at once (and out of the "add" list); a listed one is struck out and goes on Save.
+        function dropAdd(id) {
+            var u = new URL(location.href), add = (u.searchParams.get('add') || '').split(',').filter(function (v) { return v && v !== String(id); });
+            if (add.length) u.searchParams.set('add', add.join(',')); else u.searchParams.delete('add');
+            history.replaceState(null, '', u.toString());
+        }
+        table.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-x]');
+            if (!btn) return;
+            var tr = btn.closest('tr[data-row]');
+            dropAdd(tr.dataset.id);
+            if (tr.dataset.fresh === '1') { tr.remove(); return; }
+            var off = !tr.classList.contains('op-off');
+            tr.classList.toggle('op-off', off);
+            tr.querySelector('[data-remove]').disabled = !off;
+            tr.querySelectorAll('input:not([data-remove]), select').forEach(function (i) { i.disabled = off; });
+            btn.innerHTML = off ? '&#8634;' : '&times;';
+            btn.title = off ? 'Keep on the list' : 'Remove from the list';
+            dirty = true;
         });
 
         // All lines: find a row by ID or name.

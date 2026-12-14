@@ -14,9 +14,9 @@ class OperatorOutput extends Model
 {
     protected $table = 'msfl_prod_operator_outputs';
 
-    protected $fillable = ['entry_date', 'employee_id', 'line_id', 'position', 'target', 'output', 'hourly', 'remarks', 'created_by', 'updated_by'];
+    protected $fillable = ['entry_date', 'employee_id', 'line_id', 'position', 'target', 'output', 'hourly', 'removed', 'remarks', 'created_by', 'updated_by'];
 
-    protected $casts = ['entry_date' => 'date', 'hourly' => 'array', 'target' => 'integer', 'output' => 'integer'];
+    protected $casts = ['entry_date' => 'date', 'hourly' => 'array', 'target' => 'integer', 'output' => 'integer', 'removed' => 'boolean'];
 
     public function line(): BelongsTo
     {
