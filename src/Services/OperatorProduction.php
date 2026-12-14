@@ -141,7 +141,7 @@ class OperatorProduction
             $prev = $carry[$e['id']] ?? null;
 
             return $e + [
-                'saved' => (bool) $row,
+                'saved' => $row && $row->output !== null,
                 'other_line' => $line && $row && $row->line_id && (int) $row->line_id !== (int) $line->id ? ($row->line?->name) : null,
                 // All lines: the row's line — saved, last time, or the HR Floor / Line.
                 'line_id' => $row?->line_id ?? $prev['line_id'] ?? ($e['floor_line'] ? ($hrLines[$e['floor_line']] ?? null) : null),
@@ -182,7 +182,8 @@ class OperatorProduction
     /**
      * Save the entry grid of one day. $rows = employee_id => [position, target, output, hourly[h], line_id (all lines)].
      * $line = the page's line, or null (all lines: each row brings its own line_id).
-     * A row without any output is skipped (a saved one is removed). Returns [added, changed, removed, errors].
+     * A row without output keeps only a changed line / position / target (for the next days, not production);
+     * clearing a saved output removes the day's row. Returns [added, changed, removed, errors].
      */
     public function save(Carbon $date, ?Line $line, array $rows, bool $canEdit, bool $canDelete): array
     {
@@ -192,6 +193,9 @@ class OperatorProduction
         $valid = DB::table('hr_employees')->whereIn('id', $ids ?: [0])->pluck('id')->map(fn ($id) => (int) $id)->flip();
         $existing = OperatorOutput::query()->whereDate('entry_date', $date)->whereIn('employee_id', $ids ?: [0])->get()->keyBy('employee_id');
         $codes = DB::table('hr_employees')->whereIn('id', $ids ?: [0])->pluck('employee_id', 'id');
+        $floor = DB::table('hr_employees')->whereIn('id', $ids ?: [0])->whereNotNull('floor_line_id')->pluck('floor_line_id', 'id');
+        $hrLines = Line::query()->whereNotNull('hr_floor_line_id')->pluck('id', 'hr_floor_line_id');
+        $carry = $this->carried($date, $ids);
         $added = $changed = $removed = 0;
         $errors = [];
         $plan = [];
@@ -222,36 +226,55 @@ class OperatorProduction
             }
             $output = $hourly ? array_sum($hourly) : ($outRaw === '' ? null : (int) $outRaw);
             $row = $existing->get($empId);
+            $lineId = $line ? $line->id : ((int) ($in['line_id'] ?? 0) ?: null);
+            if ($lineId !== null && ! $lineIds->has($lineId)) {
+                $lineId = null;
+            }
+            $position = mb_substr(trim((string) ($in['position'] ?? '')), 0, 150) ?: null;
+            $target = $tgtRaw === '' ? null : min((int) $tgtRaw, 4294967295);
 
             if ($output === null) {
-                if ($row) {
+                if ($row && $row->output !== null) {
+                    // A saved output cleared → the day's row goes (the last earlier one is carried again).
                     if (! $canDelete) {
                         $errors[] = $label . 'clearing a saved output needs the Delete permission.';
                         continue;
                     }
                     $plan[] = ['delete', $row];
+                    continue;
                 }
+                // No output: only line / position / target, kept for the next days (not production).
+                // Saved only when changed from what the page showed.
+                $prev = $carry[$empId] ?? [];
+                $shown = $row
+                    ? ['line_id' => $row->line_id ? (int) $row->line_id : null, 'position' => $row->position, 'target' => $row->target]
+                    : ['line_id' => $line ? (int) $line->id : (($prev['line_id'] ?? null) ? (int) $prev['line_id'] : (($floor[$empId] ?? null) ? ($hrLines[$floor[$empId]] ?? null) : null)),
+                        'position' => $prev['position'] ?? null, 'target' => isset($prev['target']) ? (int) $prev['target'] : null];
+                $setup = ['line_id' => $lineId, 'position' => $position, 'target' => $target];
+                if ($setup == $shown) {
+                    continue;
+                }
+                $plan[] = $row ? ['update', $row, $setup + ['output' => null, 'hourly' => null]] : ['create', $empId, $setup + ['output' => null, 'hourly' => null]];
                 continue;
             }
 
-            $lineId = $line ? $line->id : (int) ($in['line_id'] ?? 0);
-            if (! $lineIds->has($lineId)) {
+            if ($lineId === null) {
                 $errors[] = $label . 'pick the line.';
                 continue;
             }
             $data = [
                 'line_id' => $lineId,
-                'position' => mb_substr(trim((string) ($in['position'] ?? '')), 0, 150) ?: null,
-                'target' => $tgtRaw === '' ? null : min((int) $tgtRaw, 4294967295),
+                'position' => $position,
+                'target' => $target,
                 'output' => $output,
                 'hourly' => $hourly ?: null,
             ];
             if ($row) {
-                $before = ['line_id' => (int) $row->line_id, 'position' => $row->position, 'target' => $row->target, 'output' => (int) $row->output, 'hourly' => $row->hourly ?: null];
+                $before = ['line_id' => (int) $row->line_id, 'position' => $row->position, 'target' => $row->target, 'output' => $row->output === null ? null : (int) $row->output, 'hourly' => $row->hourly ?: null];
                 if ($before == $data) {
                     continue;
                 }
-                if (! $canEdit) {
+                if ($row->output !== null && ! $canEdit) {
                     $errors[] = $label . 'changing a saved row needs the Edit permission.';
                     continue;
                 }
@@ -292,7 +315,7 @@ class OperatorProduction
     public function report(Carbon $from, Carbon $to, ?int $lineId = null, ?string $zone = null, ?array $settings = null): Collection
     {
         $settings ??= $this->settings();
-        $rows = OperatorOutput::query()->with('line.floorLine')
+        $rows = OperatorOutput::query()->with('line.floorLine')->whereNotNull('output')
             ->whereDate('entry_date', '>=', $from)->whereDate('entry_date', '<=', $to)
             ->when($lineId, fn ($q) => $q->where('line_id', $lineId))
             ->orderBy('entry_date')->get()->groupBy('employee_id');
@@ -331,7 +354,7 @@ class OperatorProduction
         if ($settings['day'] === 'today') {
             return today();
         }
-        $d = OperatorOutput::query()->whereDate('entry_date', '<', today())->max('entry_date');
+        $d = OperatorOutput::query()->whereNotNull('output')->whereDate('entry_date', '<', today())->max('entry_date');
 
         return $d ? Carbon::parse($d)->startOfDay() : null;
     }

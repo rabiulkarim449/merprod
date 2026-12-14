@@ -122,7 +122,7 @@
                     Write the pieces from the operators' books: the day's <strong>Output</strong>, or switch on <strong>Hourly entry</strong> and fill the hours (any time, as often as needed; Output = the hours added up).
                     @if($all) <strong>All lines</strong>: every operator (HR designation "Operator") — pick each one's <strong>Line</strong> once; it comes back the next days. @endif
                     <strong>Target</strong> and <strong>Position</strong> come from the operator's last entry — change them and the new ones carry on from this day.
-                    An operator with an empty Output is not saved (an earlier saved one is removed{{ $canDelete ? "" : " — needs the Delete permission" }}).
+                    Without Output, a changed Line / Position / Target is still saved for the next days (not counted as production); clearing a saved Output removes that day's figures{{ $canDelete ? "" : " (needs the Delete permission)" }}.
                     @unless($canEdit) Changing a saved operator needs the Edit permission. @endunless
                 </p>
             @endif
