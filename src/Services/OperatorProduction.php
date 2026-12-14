@@ -30,8 +30,8 @@ class OperatorProduction
         'seconds' => 8,         // each slide stays this long
         'per_slide' => 1,       // cards side by side on one slide (1–4)
         'day' => 'yesterday',   // yesterday (last day with entries before today) · today
-        'green' => 90,          // % from which an operator is in the Green zone
-        'yellow' => 75,         // % from which Yellow (below = Red)
+        'green' => 85,          // % from which an operator is in the Green zone (85% and above)
+        'yellow' => 70,         // % from which Yellow (70% up to below 85%; below 70% = Red)
         'line_id' => '',        // slideshow: one line only ('' = all)
         'zone' => '',           // slideshow: one zone only ('' = all)
     ];

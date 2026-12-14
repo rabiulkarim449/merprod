@@ -703,7 +703,7 @@ class PageHelp
                     'Report: একদিন বা <strong>From – To</strong> দিয়ে Filter — প্রতি operator-এর মোট Target, Output, %, Zone। কোনো সারিতে click করলে operator-এর card দেখায়।',
                     '<strong>Full Screen</strong>: TV-তে operator-দের card একটা একটা করে ডান থেকে বামে আসে। কতজন (top), কোন ক্রমে, কত সেকেন্ড, কোন দিন (গতকাল / আজ), কোন line / zone, আর zone-এর % — সব <strong>Settings</strong>-এ।',
                 ],
-                'example' => 'ID 4146 Hira, Front Rise Hook & Eye Close: Target 800, Output 510 → 64% → Red Zone (Yellow 75%-এর নিচে)।',
+                'example' => 'ID 4146 Hira, Front Rise Hook & Eye Close: Target 800, Output 510 → 64% → Red Zone (70%-এর নিচে)। Zone: 85% বা বেশি Green, 70% থেকে 85%-এর নিচে Yellow, 70%-এর নিচে Red (Settings-এ বদলানো যায়)।',
                 'before' => 'HR → Employee (Floor / Line, ছবি)',
                 'after' => '—',
             ],
