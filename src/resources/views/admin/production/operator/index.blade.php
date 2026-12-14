@@ -325,7 +325,10 @@
         }
         function sort() { list.sort(function (a, b) { return a.name.localeCompare(b.name); }); }
         function load() { return call('GET', base).then(function (j) { list = j; loaded = true; draw(); }).catch(function (e) { say(e.message); }); }
-        $('#opProcModal').on('shown.bs.modal', function () { if (!loaded) load(); document.getElementById('opProcNew').focus(); });
+        // No jQuery here (it loads after this script): the list loads when the button is pressed.
+        document.querySelectorAll('[data-target="#opProcModal"]').forEach(function (btn) {
+            btn.addEventListener('click', function () { if (!loaded) load(); setTimeout(function () { document.getElementById('opProcNew').focus(); }, 400); });
+        });
         find.addEventListener('input', draw);
         document.getElementById('opProcAdd').addEventListener('submit', function (e) {
             e.preventDefault();
