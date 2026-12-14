@@ -55,9 +55,13 @@
                         <input type="checkbox" class="custom-control-input" id="opHourlyToggle" @checked($hourlyOn)>
                         <label class="custom-control-label" for="opHourlyToggle">Hourly entry (piece count hour by hour)</label>
                     </div>
-                    <div style="min-width:320px" class="d-flex align-items-center">
-                        <select id="opAddEmp" class="form-control form-control-sm" style="width:260px"></select>
-                        <button type="button" class="btn btn-sm ui-act ui-act-create ml-1" id="opAddBtn"><i class="fa-solid fa-user-plus"></i> Add operator</button>
+                    <div class="d-flex align-items-center flex-wrap" style="gap:6px">
+                        <select id="opDesig" class="form-control form-control-sm" style="width:170px">
+                            <option value="">All designations</option>
+                            @foreach($designations as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
+                        </select>
+                        <select id="opAddEmp" class="form-control form-control-sm" multiple style="width:360px"></select>
+                        <button type="button" class="btn btn-sm ui-act ui-act-create" id="opAddBtn"><i class="fa-solid fa-user-plus"></i> Add</button>
                     </div>
                     @if($all)<input type="search" id="opFind" class="form-control form-control-sm" style="width:200px" placeholder="Find ID or name">@endif
                     <span class="small text-muted">Green ≥ {{ $settings['green'] }}% · Yellow ≥ {{ $settings['yellow'] }}% · Red below</span>
@@ -108,7 +112,7 @@
                                         <td data-zone></td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="{{ ($all ? 9 : 8) + count($hours) }}" class="text-muted text-center">No operator {{ $all ? 'found' : 'on this line yet' }}. Set the line on the employee in HR (Floor / Line), or add operators by ID above.</td></tr>
+                                    <tr><td colspan="{{ ($all ? 9 : 8) + count($hours) }}" class="text-muted text-center">No operator {{ $all ? 'yet' : 'on this line yet' }}. Search above (ID, name, contact; filter by designation), pick them and press <strong>Add</strong> — then set the line, position and target and <strong>Save</strong>; they come back every day.</td></tr>
                                 @endforelse
                             </tbody>
                         </table>
@@ -120,7 +124,8 @@
                 </form>
                 <p class="small text-muted mt-2 mb-0">
                     Write the pieces from the operators' books: the day's <strong>Output</strong>, or switch on <strong>Hourly entry</strong> and fill the hours (any time, as often as needed; Output = the hours added up).
-                    @if($all) <strong>All lines</strong>: every operator (HR designation "Operator") — pick each one's <strong>Line</strong> once; it comes back the next days. @endif
+                    Operators are added with the search box (ID, name or contact; filter by designation) — after <strong>Save</strong> they stay on the list.
+                    @if($all) Pick each one's <strong>Line</strong> once; it comes back the next days. @endif
                     <strong>Target</strong> and <strong>Position</strong> come from the operator's last entry — change them and the new ones carry on from this day.
                     Without Output, a changed Line / Position / Target is still saved for the next days (not counted as production); clearing a saved Output removes that day's figures{{ $canDelete ? "" : " (needs the Delete permission)" }}.
                     @unless($canEdit) Changing a saved operator needs the Edit permission. @endunless
@@ -179,17 +184,28 @@
             table.querySelectorAll('tr[data-row]').forEach(function (tr) { tr.style.display = !q || tr.dataset.find.indexOf(q) >= 0 ? '' : 'none'; });
         });
         // Add operator by ID / name: the page reloads with them on the list (typed figures are kept only after Save).
+        var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
         $('#opAddEmp').select2({
-            width: '260px', placeholder: 'Operator ID or name', minimumInputLength: 1,
-            ajax: { url: @json(route('msfl.production.operator-production.employees')), dataType: 'json', delay: 250, data: function (p) { return { q: p.term }; } },
+            width: '360px', placeholder: 'Search ID, name or contact', minimumInputLength: 0, closeOnSelect: false,
+            ajax: {
+                url: @json(route('msfl.production.operator-production.employees')), dataType: 'json', delay: 250,
+                data: function (p) { return { q: p.term || '', page: p.page || 1, designation_id: document.getElementById('opDesig').value }; },
+            },
+            templateResult: function (e) {
+                if (!e.id || e.loading) return e.text;
+                return $('<div style="line-height:1.25"><strong>' + esc(e.code) + '</strong> — ' + esc(e.name)
+                    + '<br><small class="text-muted">' + esc(e.designation || '—') + (e.contact ? ' · ' + esc(e.contact) : '') + '</small></div>');
+            },
+            templateSelection: function (e) { return e.code ? e.code + ' ' + e.name : e.text; },
         });
+        document.getElementById('opDesig').addEventListener('change', function () { $('#opAddEmp').select2('close'); });
         document.getElementById('opAddBtn').addEventListener('click', function () {
-            var id = $('#opAddEmp').val();
-            if (!id) return;
+            var picked = $('#opAddEmp').val() || [];
+            if (!picked.length) return;
             if (dirty && !confirm('Unsaved figures on this page will be lost. Add the operator anyway?')) return;
             dirty = false;
             var u = new URL(location.href), add = (u.searchParams.get('add') || '').split(',').filter(Boolean);
-            if (add.indexOf(String(id)) < 0) add.push(id);
+            picked.forEach(function (id) { if (add.indexOf(String(id)) < 0) add.push(String(id)); });
             u.searchParams.set('add', add.join(','));
             u.searchParams.set('date', @json($date->toDateString()));
             u.searchParams.set('line_id', @json($all ? 'all' : $line->id));

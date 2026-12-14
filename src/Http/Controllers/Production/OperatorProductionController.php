@@ -87,6 +87,7 @@ class OperatorProductionController extends Controller
             'rows' => $line || $all ? $this->op->entryRows($date, $line, $extra) : collect(),
             'hours' => OperatorProduction::hours(),
             'settings' => $this->op->settings(),
+            'designations' => $this->op->designations(),
             'canEdit' => (bool) $request->user()?->can(self::P . 'edit'),
             'canDelete' => (bool) $request->user()?->can(self::P . 'delete'),
         ]);
@@ -117,7 +118,7 @@ class OperatorProductionController extends Controller
     {
         $this->authorize(self::P . 'add');
 
-        return response()->json(['results' => $this->op->search((string) $request->input('q', ''))]);
+        return response()->json($this->op->search((string) $request->input('q', ''), $request->integer('designation_id') ?: null, max(1, $request->integer('page', 1))));
     }
 
     public function settings(Request $request): RedirectResponse

@@ -99,7 +99,7 @@ class OperatorProduction
     /**
      * Entry grid of one day — one line, or all lines ($line null).
      * One line: its operators (HR Floor / Line), anyone entered on it that day or last time, plus $extraIds.
-     * All lines: everyone whose HR designation has "Operator" in it, anyone entered in the last 60 days, plus $extraIds.
+     * All lines: anyone entered (or set up) in the last 60 days, plus $extraIds added with "Add operator".
      * Each row: the day's saved figures, or the latest earlier target / position / line (carried forward).
      */
     public function entryRows(Carbon $date, ?Line $line, array $extraIds = []): Collection
@@ -122,9 +122,7 @@ class OperatorProduction
                     })->pluck('employee_id'));
             }
         } else {
-            $ids = $ids->merge(DB::table('hr_employees as e')->join('hr_designations as d', 'd.id', '=', 'e.designation_id')
-                ->where('e.status', 1)->where('d.name', 'like', '%operator%')->pluck('e.id'))
-                ->merge($recent->pluck('employee_id'));
+            $ids = $ids->merge($recent->pluck('employee_id'));
         }
         $ids = $ids->merge(array_map('intval', $extraIds))->filter()->unique()->values();
         if ($ids->isEmpty()) {
@@ -429,18 +427,40 @@ class OperatorProduction
         return $out;
     }
 
-    /** Employee search for the "Add operator" box: by card ID or name. */
-    public function search(string $q, int $limit = 20): array
+    /**
+     * Employee search for the "Add operator" box: ID, name or contact containing $q (empty = everyone),
+     * optionally one designation; 30 a page. Each result: id, code, name, contact, designation.
+     */
+    public function search(string $q, ?int $designationId = null, int $page = 1): array
     {
         $q = trim($q);
-        if ($q === '') {
-            return [];
-        }
+        $per = 30;
+        $query = DB::table('hr_employees as e')->leftJoin('hr_designations as d', 'd.id', '=', 'e.designation_id')
+            ->where('e.status', 1)
+            ->when($designationId, fn ($w) => $w->where('e.designation_id', $designationId))
+            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('e.employee_id', 'like', '%' . $q . '%')->orWhere('e.name', 'like', '%' . $q . '%')
+                ->orWhere('e.mobile', 'like', '%' . $q . '%')->orWhere('e.personal_contact', 'like', '%' . $q . '%')));
+        $rows = $query->orderByRaw('e.employee_id = ? desc', [$q])->orderByRaw('LENGTH(e.employee_id)')->orderBy('e.employee_id')
+            ->offset(($page - 1) * $per)->limit($per + 1)
+            ->get(['e.id', 'e.employee_id', 'e.name', 'e.mobile', 'e.personal_contact', 'd.name as designation']);
 
-        return DB::table('hr_employees')->where('status', 1)
-            ->where(fn ($w) => $w->where('employee_id', 'like', $q . '%')->orWhere('name', 'like', '%' . $q . '%'))
-            ->orderByRaw('employee_id = ? desc', [$q])->orderBy('employee_id')->limit($limit)
-            ->get(['id', 'employee_id', 'name'])
-            ->map(fn ($e) => ['id' => $e->id, 'text' => $e->employee_id . ' — ' . $e->name])->all();
+        return [
+            'results' => $rows->take($per)->map(fn ($e) => [
+                'id' => $e->id,
+                'text' => $e->employee_id . ' — ' . $e->name,
+                'code' => (string) $e->employee_id,
+                'name' => (string) $e->name,
+                'contact' => $e->mobile ?: $e->personal_contact,
+                'designation' => $e->designation,
+            ])->values()->all(),
+            'pagination' => ['more' => $rows->count() > $per],
+        ];
+    }
+
+    /** Designations for the "Add operator" filter: id => name (those with active employees). */
+    public function designations(): array
+    {
+        return DB::table('hr_designations as d')->join('hr_employees as e', 'e.designation_id', '=', 'd.id')->where('e.status', 1)
+            ->groupBy('d.id', 'd.name')->orderBy('d.name')->pluck('d.name', 'd.id')->all();
     }
 }
