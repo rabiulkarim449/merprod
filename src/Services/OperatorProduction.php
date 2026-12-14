@@ -476,7 +476,7 @@ class OperatorProduction
      * Employee search for the "Add operator" box: ID, name or contact containing $q (empty = everyone),
      * optionally one designation; 30 a page. Each result: id, code, name, contact, designation.
      */
-    public function search(string $q, ?int $designationId = null, int $page = 1): array
+    public function search(string $q, ?int $designationId = null, int $page = 1, ?Carbon $date = null): array
     {
         $q = trim($q);
         $per = 30;
@@ -487,18 +487,26 @@ class OperatorProduction
                 ->orWhere('e.mobile', 'like', '%' . $q . '%')->orWhere('e.personal_contact', 'like', '%' . $q . '%')));
         $rows = $query->orderByRaw('e.employee_id = ? desc', [$q])->orderByRaw('LENGTH(e.employee_id)')->orderBy('e.employee_id')
             ->offset(($page - 1) * $per)->limit($per + 1)
-            ->get(['e.id', 'e.employee_id', 'e.name', 'e.mobile', 'e.personal_contact', 'd.name as designation']);
+            ->get(['e.id', 'e.employee_id', 'e.name', 'e.mobile', 'e.personal_contact', 'e.floor_line_id', 'd.name as designation']);
+        $more = $rows->count() > $per;
+        $rows = $rows->take($per);
+        // "Add Row" on the Entry page fills the row with the operator's last line / process / target.
+        $carry = $date ? $this->carried($date, $rows->pluck('id')->map(fn ($id) => (int) $id)->all()) : [];
+        $hrLines = Line::query()->whereNotNull('hr_floor_line_id')->pluck('id', 'hr_floor_line_id');
 
         return [
-            'results' => $rows->take($per)->map(fn ($e) => [
+            'results' => $rows->map(fn ($e) => [
                 'id' => $e->id,
                 'text' => $e->employee_id . ' — ' . $e->name,
                 'code' => (string) $e->employee_id,
                 'name' => (string) $e->name,
                 'contact' => $e->mobile ?: $e->personal_contact,
                 'designation' => $e->designation,
+                'line_id' => ($carry[$e->id]['line_id'] ?? null) ?: ($e->floor_line_id ? ($hrLines[$e->floor_line_id] ?? null) : null),
+                'position' => $carry[$e->id]['position'] ?? null,
+                'target' => $carry[$e->id]['target'] ?? null,
             ])->values()->all(),
-            'pagination' => ['more' => $rows->count() > $per],
+            'pagination' => ['more' => $more],
         ];
     }
 

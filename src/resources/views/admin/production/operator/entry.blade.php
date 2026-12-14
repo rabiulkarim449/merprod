@@ -60,14 +60,6 @@
                         <input type="checkbox" class="custom-control-input" id="opHourlyToggle" @checked($hourlyOn)>
                         <label class="custom-control-label" for="opHourlyToggle">Hourly entry (piece count hour by hour)</label>
                     </div>
-                    <div class="d-flex align-items-center flex-wrap" style="gap:6px">
-                        <select id="opDesig" class="form-control form-control-sm" style="width:170px">
-                            <option value="">All designations</option>
-                            @foreach($designations as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
-                        </select>
-                        <select id="opAddEmp" class="form-control form-control-sm" multiple style="width:360px"></select>
-                        <button type="button" class="btn btn-sm ui-act ui-act-create" id="opAddBtn"><i class="fa-solid fa-user-plus"></i> Add</button>
-                    </div>
                     @if($all)<input type="search" id="opFind" class="form-control form-control-sm" style="width:200px" placeholder="Find ID or name">@endif
                     <span class="small text-muted">Green ≥ {{ $settings['green'] }}% · Yellow ≥ {{ $settings['yellow'] }}% · Red below</span>
                 </div>
@@ -126,18 +118,53 @@
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="{{ ($all ? 10 : 9) + count($hours) }}" class="text-muted text-center">No operator {{ $all ? 'yet' : 'on this line yet' }}. Search above (ID, name, contact; filter by designation), pick them and press <strong>Add</strong> — then set the line, process and target and <strong>Save</strong>; they come back every day.</td></tr>
+                                    <tr data-empty><td colspan="{{ ($all ? 10 : 9) + count($hours) }}" class="text-muted text-center">No operator {{ $all ? 'yet' : 'on this line yet' }}. Press <strong>Add Row</strong>, search the operator (ID, name or contact), set the {{ $all ? 'line, ' : '' }}process, target and output — add as many rows as needed, then <strong>Save</strong> once; they come back every day.</td></tr>
                                 @endforelse
                             </tbody>
                         </table>
                     </div>
-                    @if($rows->isNotEmpty())
-                        <div class="text-right"><button type="submit" class="btn btn-sm btn-success"><i class="fa-solid fa-floppy-disk"></i> Save</button></div>
-                    @endif
+                    <div class="d-flex justify-content-between align-items-center flex-wrap" style="gap:8px">
+                        <div class="d-flex align-items-center" style="gap:6px">
+                            <button type="button" class="btn btn-sm ui-act ui-act-create" id="opAddRow"><i class="fa-solid fa-plus"></i> Add Row</button>
+                            <select id="opDesig" class="form-control form-control-sm" style="width:190px" title="The search in a new row shows only this designation">
+                                <option value="">Search: all designations</option>
+                                @foreach($designations as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-success"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+                    </div>
+                    {{-- "Add Row": a blank row; its ID box searches the operator, then the inputs get the operator's names. --}}
+                    <template id="opNewRow">
+                        <tr data-row data-new data-fresh="1" data-find="">
+                            <td data-no></td>
+                            <td colspan="2"><select class="form-control form-control-sm op-emp" style="width:100%"></select></td>
+                            @if($all)
+                                <td><select data-name="line_id" class="form-control form-control-sm" style="min-width:140px;height:28px;padding:2px 4px">
+                                    <option value="">—</option>
+                                    @foreach($lines as $l)<option value="{{ $l->id }}">{{ $l->name }}</option>@endforeach
+                                </select></td>
+                            @endif
+                            <td><select data-name="position" class="form-control op-pos op-proc-new">
+                                <option value="">—</option>
+                                @foreach($processes as $pn)<option value="{{ $pn }}">{{ $pn }}</option>@endforeach
+                            </select></td>
+                            <td><input type="number" min="0" data-name="target" class="form-control op-num" data-target><span class="op-carried" data-carried style="display:none">last target</span></td>
+                            @foreach($hours as $h => $label)
+                                <td class="op-h"><input type="number" min="0" data-name="hourly][{{ $h }}" class="form-control op-hr" data-hour></td>
+                            @endforeach
+                            <td><input type="number" min="0" data-name="output" class="form-control op-num" data-output></td>
+                            <td class="text-right" data-pct></td>
+                            <td data-zone></td>
+                            <td class="text-center">
+                                <input type="hidden" data-name="remove" value="1" data-remove disabled>
+                                <button type="button" class="btn btn-sm btn-outline-danger op-x" data-x title="Remove this row">&times;</button>
+                            </td>
+                        </tr>
+                    </template>
                 </form>
                 <p class="small text-muted mt-2 mb-0">
                     Write the pieces from the operators' books: the day's <strong>Output</strong>, or switch on <strong>Hourly entry</strong> and fill the hours (any time, as often as needed; Output = the hours added up).
-                    Operators are added with the search box (ID, name or contact; filter by designation) — after <strong>Save</strong> they stay on the list.
+                    New operator: <strong>Add Row</strong>, type the ID, name or contact in the row and pick — their last line, process and target come in; add as many rows as needed and <strong>Save</strong> once. After Save they stay on the list.
                     @if($all) Pick each one's <strong>Line</strong> once; it comes back the next days. @endif
                     <strong>Target</strong> and <strong>Process Name</strong> come from the operator's last entry — change them and the new ones carry on from this day.
                     Without Output, a changed Line / Process / Target is still saved for the next days (not counted as production); clearing a saved Output removes that day's figures{{ $canDelete ? "" : " (needs the Delete permission)" }}.
@@ -202,7 +229,7 @@
             if (!btn) return;
             var tr = btn.closest('tr[data-row]');
             dropAdd(tr.dataset.id);
-            if (tr.dataset.fresh === '1') { tr.remove(); return; }
+            if (tr.dataset.fresh === '1') { tr.remove(); renumber(); return; }
             var off = !tr.classList.contains('op-off');
             tr.classList.toggle('op-off', off);
             tr.querySelector('[data-remove]').disabled = !off;
@@ -222,34 +249,57 @@
             var q = find.value.trim().toLowerCase();
             table.querySelectorAll('tr[data-row]').forEach(function (tr) { tr.style.display = !q || tr.dataset.find.indexOf(q) >= 0 ? '' : 'none'; });
         });
-        // Add operator by ID / name: the page reloads with them on the list (typed figures are kept only after Save).
+        // Add Row: a blank row at the end; pick the operator in its ID box (no reload, Save once for all).
         var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-        $('#opAddEmp').select2({
-            width: '360px', placeholder: 'Search ID, name or contact', minimumInputLength: 0, closeOnSelect: false,
-            ajax: {
-                url: @json(route('msfl.production.operator-production.employees')), dataType: 'json', delay: 250,
-                data: function (p) { return { q: p.term || '', page: p.page || 1, designation_id: document.getElementById('opDesig').value }; },
-            },
-            templateResult: function (e) {
-                if (!e.id || e.loading) return e.text;
-                return $('<div style="line-height:1.25"><strong>' + esc(e.code) + '</strong> — ' + esc(e.name)
-                    + '<br><small class="text-muted">' + esc(e.designation || '—') + (e.contact ? ' · ' + esc(e.contact) : '') + '</small></div>');
-            },
-            templateSelection: function (e) { return e.code ? e.code + ' ' + e.name : e.text; },
-        });
-        document.getElementById('opDesig').addEventListener('change', function () { $('#opAddEmp').select2('close'); });
-        document.getElementById('opAddBtn').addEventListener('click', function () {
-            var picked = $('#opAddEmp').val() || [];
-            if (!picked.length) return;
-            if (dirty && !confirm('Unsaved figures on this page will be lost. Add the operator anyway?')) return;
-            dirty = false;
-            var u = new URL(location.href), add = (u.searchParams.get('add') || '').split(',').filter(Boolean);
-            picked.forEach(function (id) { if (add.indexOf(String(id)) < 0) add.push(String(id)); });
-            u.searchParams.set('add', add.join(','));
-            u.searchParams.set('date', @json($date->toDateString()));
-            u.searchParams.set('line_id', @json($all ? 'all' : $line->id));
-            location.href = u.toString();
-        });
+        var tbody = table.tBodies[0], tpl = document.getElementById('opNewRow');
+        function renumber() { var n = 0; tbody.querySelectorAll('tr[data-row]').forEach(function (tr) { var c = tr.querySelector('td'); if (c) c.textContent = ++n; }); }
+        function taken(id) { return !!tbody.querySelector('tr[data-row][data-id="' + id + '"]'); }
+        function addRow() {
+            var empty = tbody.querySelector('tr[data-empty]');
+            if (empty) empty.remove();
+            var tr = tpl.content.firstElementChild.cloneNode(true);
+            tbody.appendChild(tr);
+            renumber();
+            var proc = $(tr).find('select.op-proc-new').select2({ width: '240px', placeholder: '—', allowClear: true }).on('change', function () { dirty = true; });
+            var emp = $(tr).find('select.op-emp');
+            emp.select2({
+                width: '100%', placeholder: 'Search ID, name or contact',
+                ajax: {
+                    url: @json(route('msfl.production.operator-production.employees')), dataType: 'json', delay: 250,
+                    data: function (p) { return { q: p.term || '', page: p.page || 1, designation_id: document.getElementById('opDesig').value, date: @json($date->toDateString()) }; },
+                },
+                templateResult: function (e) {
+                    if (!e.id || e.loading) return e.text;
+                    var on = taken(e.id) && String(e.id) !== tr.dataset.id;
+                    return $('<div style="line-height:1.25' + (on ? ';opacity:.5' : '') + '"><strong>' + esc(e.code) + '</strong> — ' + esc(e.name) + (on ? ' <small>(already on the list)</small>' : '')
+                        + '<br><small class="text-muted">' + esc(e.designation || '—') + (e.contact ? ' · ' + esc(e.contact) : '') + '</small></div>');
+                },
+                templateSelection: function (e) { return e.code ? e.code + ' — ' + e.name : e.text; },
+            }).on('select2:selecting', function (ev) {
+                var e = ev.params.args.data;
+                if (taken(e.id) && String(e.id) !== tr.dataset.id) { ev.preventDefault(); alert(e.code + ' ' + e.name + ' is already on the list.'); }
+            }).on('select2:select', function (ev) {
+                var e = ev.params.data;
+                tr.dataset.id = e.id;
+                tr.dataset.find = (e.code + ' ' + e.name).toLowerCase();
+                // The row's inputs now post as rows[<employee>][…].
+                tr.querySelectorAll('[data-name]').forEach(function (i) { i.name = 'rows[' + e.id + '][' + i.dataset.name + ']'; });
+                var line = tr.querySelector('select[data-name="line_id"]');
+                if (line && e.line_id) line.value = String(e.line_id);
+                if (e.position) {
+                    if (!proc.find('option').filter(function () { return this.value === e.position; }).length) proc.append(new Option(e.position + ' (not on the list)', e.position));
+                    proc.val(e.position).trigger('change.select2');
+                }
+                var t = tr.querySelector('[data-target]');
+                if (e.target != null && t.value === '') { t.value = e.target; tr.querySelector('[data-carried]').style.display = ''; }
+                calc(tr);
+                dirty = true;
+                var next = line && !line.value ? line : tr.querySelector('[data-target]');
+                setTimeout(function () { next.focus(); }, 50);
+            });
+            setTimeout(function () { emp.select2('open'); }, 50);
+        }
+        document.getElementById('opAddRow').addEventListener('click', addRow);
     })();
 </script>
 @endpush

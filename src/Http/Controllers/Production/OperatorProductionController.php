@@ -82,6 +82,8 @@ class OperatorProductionController extends Controller
         $line = $request->filled('line_id') && $request->input('line_id') !== 'all' ? Line::query()->find($request->integer('line_id')) : null;
         $all = ! $line;
         $extra = array_filter(array_map('intval', explode(',', (string) $request->input('add', ''))));
+        // Rows added with "Add Row" come back after a failed Save (with what was typed).
+        $extra = array_merge($extra, array_map('intval', array_keys((array) $request->old('rows', []))));
 
         return view('merchandising-sfl::admin.production.operator.entry', [
             'date' => $date,
@@ -123,7 +125,8 @@ class OperatorProductionController extends Controller
     {
         $this->authorize(self::P . 'add');
 
-        return response()->json($this->op->search((string) $request->input('q', ''), $request->integer('designation_id') ?: null, max(1, $request->integer('page', 1))));
+        return response()->json($this->op->search((string) $request->input('q', ''), $request->integer('designation_id') ?: null, max(1, $request->integer('page', 1)),
+            $request->filled('date') ? $this->day($request->input('date')) : null));
     }
 
     public function settings(Request $request): RedirectResponse
