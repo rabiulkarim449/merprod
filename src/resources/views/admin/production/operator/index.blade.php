@@ -192,7 +192,7 @@
         @if($canFull)
             var full = document.getElementById('opFull'), stage = document.getElementById('opStage');
             var slides = @json($slideRows), seconds = {{ (int) $settings['seconds'] }}, per = {{ (int) $settings['per_slide'] }}, dayTxt = @json($slideDay?->format('d-m-Y'));
-            var targetLabel = @json($settings['day'] === 'today' ? "Today's Target" : "Yesterday's Target");
+            var targetLabel = @json($slideDay?->isToday() ? "Today's Target" : "Yesterday's Target");
             var idx = 0, timer = null, KEY = 'msflOperatorFs';
 
             function show(i, animate) {
@@ -272,6 +272,6 @@
     })();
 </script>
 @if($canFull)
-    <script type="application/json" id="opSlidesData">{!! json_encode(['slides' => $slideRows, 'seconds' => (int) $settings['seconds'], 'per' => (int) $settings['per_slide'], 'day' => $slideDay?->format('d-m-Y'), 'targetLabel' => $settings['day'] === 'today' ? "Today's Target" : "Yesterday's Target"], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
+    <script type="application/json" id="opSlidesData">{!! json_encode(['slides' => $slideRows, 'seconds' => (int) $settings['seconds'], 'per' => (int) $settings['per_slide'], 'day' => $slideDay?->format('d-m-Y'), 'targetLabel' => $slideDay?->isToday() ? "Today's Target" : "Yesterday's Target"], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
 @endif
 @endsection

@@ -395,7 +395,9 @@ class OperatorProduction
         if ($settings['day'] === 'today') {
             return today();
         }
-        $d = OperatorOutput::query()->whereNotNull('output')->whereDate('entry_date', '<', today())->max('entry_date');
+        // The last working day before today; nothing before today yet → today's figures.
+        $d = OperatorOutput::query()->whereNotNull('output')->whereDate('entry_date', '<', today())->max('entry_date')
+            ?? OperatorOutput::query()->whereNotNull('output')->whereDate('entry_date', today())->max('entry_date');
 
         return $d ? Carbon::parse($d)->startOfDay() : null;
     }
