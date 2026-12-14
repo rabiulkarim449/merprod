@@ -17,6 +17,9 @@ use ME\MerchandisingSfl\Models\OrderPo;
 class OrderPoLines
 {
     /** Tables that tie a PO to work already done — such a PO can't be removed. */
+    /** Roles Setup → Orders → Force Edit: style / color of a worked PO line can still change. */
+    public const FORCE_EDIT = 'msfl_order.force_edit';
+
     private const USED_IN = [
         'msfl_prod_cuttings' => 'cutting', 'msfl_prod_entries' => 'production', 'msfl_prod_sewing_plans' => 'sewing plan',
         'msfl_prod_fabric_requisitions' => 'fabric requisition', 'inv_requisitions' => 'Inventory requisition', 'inv_issues' => 'Inventory issue',
@@ -89,15 +92,17 @@ class OrderPoLines
      * Once a PO line has work against it, its style / color can't change and a size that was cut
      * or produced can't be dropped — that would leave those entries pointing at nothing.
      * $sizes = the edited [size_id => qty]. Returns the reason, or null.
+     * $force (Force Edit permission): style / color may change; a worked size still can't be dropped,
+     * as its cutting / production entries would be left without a size.
      */
-    public function lockedChange(OrderPo $po, int $styleId, int $colorId, array $sizes): ?string
+    public function lockedChange(OrderPo $po, int $styleId, int $colorId, array $sizes, bool $force = false): ?string
     {
         if (! $this->usedIn($po)) {
             return null;
         }
         $label = "PO {$po->po_no} (" . ($po->style->style_no ?? '') . ' · ' . ($po->color->name ?? '') . ')';
-        if ($styleId !== (int) $po->style_id || $colorId !== (int) $po->color_id) {
-            return "{$label} already has production / inventory work — its style and color can't be changed.";
+        if (! $force && ($styleId !== (int) $po->style_id || $colorId !== (int) $po->color_id)) {
+            return "{$label} already has production / inventory work — its style and color can't be changed (needs the Orders → Force Edit permission).";
         }
         $worked = DB::table('msfl_prod_cutting_sizes as s')->join('msfl_prod_cuttings as c', 'c.id', '=', 's.cutting_id')
             ->whereNull('c.deleted_at')->where('c.order_po_id', $po->id)->distinct()->pluck('s.size_id')

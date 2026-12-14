@@ -133,13 +133,15 @@
     }
 
     // The style's color goes to the row and is locked; a style without a color lets you pick one.
-    function lockColor(row) {
+    // Force Edit: the color stays open; picking a style still fills its color, opening the form keeps the saved one.
+    const forceEdit = @json((bool) auth()->user()?->can(\ME\MerchandisingSfl\Services\OrderPoLines::FORCE_EDIT));
+    function lockColor(row, keep) {
         const style = row.querySelector('[data-po-style]');
         const color = row.querySelector('[data-po-color]');
         const styleColor = style?.selectedOptions[0]?.dataset.color || '';
         if (! color) return;
-        if (styleColor) color.value = styleColor;
-        color.disabled = styleColor !== '';
+        if (styleColor && ! (forceEdit && keep && color.value)) color.value = styleColor;
+        color.disabled = styleColor !== '' && ! forceEdit;
         $(color).trigger('change.select2');
     }
 
@@ -169,7 +171,7 @@
             if (target.tagName === 'SELECT') $(target).trigger('change.select2');
         });
         src.after(copy);
-        lockColor(copy);
+        lockColor(copy, true);
         recalc();
     });
 
@@ -184,7 +186,7 @@
     $(document).on('change', '[name="buyer_id"]', function () { filterStyles(); });
     $(function () {
         filterStyles();
-        body.querySelectorAll('tr[data-po-row]').forEach(lockColor);
+        body.querySelectorAll('tr[data-po-row]').forEach(row => lockColor(row, true));
         applySizes();
         recalc();
     });

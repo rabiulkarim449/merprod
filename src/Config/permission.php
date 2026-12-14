@@ -42,7 +42,9 @@ return [
 
         // Order + BOM
         // 'approve' confirms the order (locks POs from deletion of the order).
-        'msfl_order' => ['label' => 'Orders', 'permissions' => $crud + ['approve' => 'Confirm Order']],
+        // 'force_edit' (with Edit): change a PO line's style / color after production or store work
+        // has started, and pick a color other than the style's. Not ticked by the row's "All" box.
+        'msfl_order' => ['label' => 'Orders', 'permissions' => $crud + ['approve' => 'Confirm Order', 'force_edit' => 'Force Edit']],
         'msfl_bom' => ['label' => 'BOM', 'permissions' => $crud + ['approve' => 'Approve']],
 
         // Sample Stages

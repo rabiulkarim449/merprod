@@ -33,10 +33,12 @@ class OrderRequest extends FormRequest
         )));
 
         // One color per style: a style with a color gives it to its lines; only the picked sizes count.
+        // Force Edit: the color picked on the row is kept (e.g. the buyer's paper had the wrong color).
+        $force = (bool) $this->user()?->can(OrderPoLines::FORCE_EDIT);
         $styleColors = Style::query()->whereIn('id', array_column($rows, 'style_id'))->whereNotNull('color_id')->pluck('color_id', 'id');
         $sizeIds = array_map('intval', (array) $this->input('size_ids', []));
         foreach ($rows as &$row) {
-            if (isset($styleColors[$row['style_id'] ?? null])) {
+            if (isset($styleColors[$row['style_id'] ?? null]) && ! ($force && filled($row['color_id'] ?? null))) {
                 $row['color_id'] = $styleColors[$row['style_id']];
             }
             $row['sizes'] = array_intersect_key((array) ($row['sizes'] ?? []), array_flip($sizeIds));
@@ -103,6 +105,7 @@ class OrderRequest extends FormRequest
             if ($validator->errors()->isNotEmpty()) {
                 return;
             }
+            $force = (bool) $this->user()?->can(OrderPoLines::FORCE_EDIT);
 
             /** @var Order|null $order */
             $order = $this->route('order');
@@ -125,7 +128,7 @@ class OrderRequest extends FormRequest
                     $validator->errors()->add("pos.{$i}.shipment_date", $label . 'the shipment date is before the PCD.');
                 }
                 if (! empty($row['id']) && ($existingPo = $existing->get((int) $row['id']))
-                    && ($reason = app(OrderPoLines::class)->lockedChange($existingPo, (int) $row['style_id'], (int) $row['color_id'], array_map('intval', (array) $row['sizes'])))) {
+                    && ($reason = app(OrderPoLines::class)->lockedChange($existingPo, (int) $row['style_id'], (int) $row['color_id'], array_map('intval', (array) $row['sizes']), $force))) {
                     $validator->errors()->add("pos.{$i}.sizes", $label . $reason);
                 }
                 $key = mb_strtolower(trim($row['po_no'])) . '|' . $row['style_id'] . '|' . $row['color_id'];

@@ -15,9 +15,12 @@ class OrderPoRequest extends FormRequest
         return (bool) $this->user()?->can('msfl_order.edit');
     }
 
-    /** A style with a color gives it to the line (one color per style). */
+    /** A style with a color gives it to the line (one color per style); Force Edit keeps the picked color. */
     protected function prepareForValidation(): void
     {
+        if ($this->filled('color_id') && $this->user()?->can(\ME\MerchandisingSfl\Services\OrderPoLines::FORCE_EDIT)) {
+            return;
+        }
         if ($color = Style::whereKey($this->input('style_id'))->value('color_id')) {
             $this->merge(['color_id' => $color]);
         }
@@ -71,7 +74,7 @@ class OrderPoRequest extends FormRequest
                 $validator->errors()->add('po_no', 'This PO already has a line for the same style and color.');
             }
 
-            if ($po && ($reason = app(\ME\MerchandisingSfl\Services\OrderPoLines::class)->lockedChange($po, (int) $this->style_id, (int) $this->color_id, array_map('intval', $this->input('sizes', []))))) {
+            if ($po && ($reason = app(\ME\MerchandisingSfl\Services\OrderPoLines::class)->lockedChange($po, (int) $this->style_id, (int) $this->color_id, array_map('intval', $this->input('sizes', [])), (bool) $this->user()?->can(\ME\MerchandisingSfl\Services\OrderPoLines::FORCE_EDIT)))) {
                 $validator->errors()->add('sizes', $reason);
             }
         }];
