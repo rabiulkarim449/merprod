@@ -20,13 +20,13 @@
     @include('merchandising-sfl::admin.production.operator.partials.style')
 
     <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center flex-wrap op-no-print">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
             <h4 class="mb-0">Operator Production <small class="text-muted">{{ $period }}</small></h4>
             <div>
                 @if($canAdd)
                     <a href="{{ route('msfl.production.operator-production.entry', ['date' => $to->toDateString(), 'line_id' => request('line_id')]) }}" class="btn btn-sm ui-act ui-act-create" title="Entry"><i class="fa-solid fa-pen-to-square"></i> Entry</a>
                 @endif
-                <button type="button" class="btn btn-sm ui-act ui-act-print" onclick="window.print()" title="Print"><i class="fa-solid fa-print"></i> Print</button>
+                <a href="{{ route('msfl.production.operator-production.print', request()->only('from', 'to', 'line_id', 'zone')) }}" target="_blank" class="btn btn-sm ui-act ui-act-print" title="Print"><i class="fa-solid fa-print"></i> Print</a>
                 @if($canSettings)
                     <button type="button" class="btn btn-sm ui-act ui-act-nav" data-toggle="modal" data-target="#opSettings" title="Settings"><i class="fa-solid fa-gear"></i> Settings</button>
                 @endif
@@ -36,7 +36,7 @@
             </div>
         </div>
         <div class="card-body">
-            <form method="GET" class="row mb-3 align-items-end op-no-print">
+            <form method="GET" class="row mb-3 align-items-end">
                 <div class="col-md-2 mb-2"><label class="small mb-1">From</label><input type="date" name="from" class="form-control form-control-sm" value="{{ $from->toDateString() }}" max="{{ now()->toDateString() }}"></div>
                 <div class="col-md-2 mb-2"><label class="small mb-1">To</label><input type="date" name="to" class="form-control form-control-sm" value="{{ $to->toDateString() }}" max="{{ now()->toDateString() }}"></div>
                 <div class="col-md-2 mb-2">
@@ -58,11 +58,6 @@
                     <a href="{{ route('msfl.production.operator-production.index') }}" class="btn btn-sm ui-act ui-act-reset" title="Reset"><i class="fa-solid fa-rotate-left"></i> Reset</a>
                 </div>
             </form>
-
-            <div class="op-print-head">
-                <div class="op-print-company">{{ general()->title ?? '' }}</div>
-                <div>Operator Production — {{ $period }}</div>
-            </div>
 
             <div class="op-chips mb-2">
                 <span class="op-chip">Operators: <strong>{{ $rows->count() }}</strong></span>
@@ -114,7 +109,7 @@
                     @endif
                 </table>
             </div>
-            <p class="small text-muted mb-0 op-no-print">
+            <p class="small text-muted mb-0">
                 Target is typed by IE on the Entry page and carried to the next days until changed. Output = the pieces of the day (or the hours added up).
                 Achv. % = output ÷ target × 100 @unless($oneDay)(days with a target, added up)@endunless. Click a row to see the operator's card.
             </p>

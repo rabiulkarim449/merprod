@@ -51,6 +51,25 @@ class OperatorProductionController extends Controller
         ]);
     }
 
+    /** Print of the report (same filters), on the print layout like the other reports. */
+    public function print(Request $request): View
+    {
+        $this->authorize(self::P . 'list');
+        $settings = $this->op->settings();
+        [$from, $to] = $this->range($request);
+        $zone = isset(OperatorProduction::ZONES[$request->input('zone')]) ? $request->input('zone') : null;
+        $lineId = $request->integer('line_id') ?: null;
+
+        return view('merchandising-sfl::admin.production.operator.print', [
+            'from' => $from,
+            'to' => $to,
+            'rows' => $this->op->report($from, $to, $lineId, $zone, $settings),
+            'settings' => $settings,
+            'lineName' => $lineId ? Line::query()->find($lineId)?->name : null,
+            'zone' => $zone,
+        ]);
+    }
+
     public function entry(Request $request): View
     {
         $this->authorize(self::P . 'add');

@@ -11,7 +11,6 @@
     .op-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .op-chip { background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 999px; padding: 2px 10px; font-size: 13px; }
     .op-chip-green { border-color: #86efac; background: #f0fdf4; } .op-chip-yellow { border-color: #fde047; background: #fefce8; } .op-chip-red { border-color: #fca5a5; background: #fef2f2; }
-    .op-print-head { display: none; }
 
     /* Operator card (modal + slideshow) */
     .op-card { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); font-family: 'Segoe UI', Arial, sans-serif; color: #1e293b; }
@@ -83,10 +82,4 @@
     #opFull.op-fs-on.op-fs-awake .op-fs-exit { opacity: 1; pointer-events: auto; }
     @media (max-width: 1400px) { .op-fs-company { font-size: 22px; } .op-fs-address { display: none; } .op-fs-title { font-size: 22px; } .op-fs-clock { font-size: 26px; } }
 
-    @media print {
-        .op-no-print, .main-sidebar, .navbar, .page-help, .op-table .op-row:hover td { display: none !important; }
-        .op-print-head { display: block; text-align: center; margin-bottom: 8px; }
-        .op-print-company { font-size: 18px; font-weight: 800; }
-        .op-zone { color: #000 !important; background: none !important; border: 1px solid #000; }
-    }
 </style>

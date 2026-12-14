@@ -198,6 +198,7 @@ Route::middleware($route['middleware'] ?? ['web', 'auth'])
             // Operator Production: pieces per operator per day, report, card and full-screen slideshow.
             Route::prefix('operator-production')->name('operator-production.')->controller(\ME\MerchandisingSfl\Http\Controllers\Production\OperatorProductionController::class)->group(function () {
                 Route::get('/', 'index')->name('index');
+                Route::get('print', 'print')->name('print');
                 Route::get('entry', 'entry')->name('entry');
                 Route::post('entry', 'store')->name('store');
                 Route::get('employees', 'employees')->name('employees');
