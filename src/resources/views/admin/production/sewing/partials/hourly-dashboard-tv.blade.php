@@ -26,6 +26,8 @@
             };
             $notes = collect($b['hours'])->filter(fn ($r) => filled($r['cells']['recovery'] ?? null) || filled($r['cells']['owner_due'] ?? null));
             $dash = fn ($v) => filled($v) ? $v : '—';
+            // Long text (several styles / colours on one line): smaller, wraps to two lines.
+            $long = fn ($v) => mb_strlen((string) $v) > 16 ? 'tv-long' : '';
         @endphp
         <section class="tv-panel">
             <header class="tv-head">
@@ -43,10 +45,10 @@
                     </div>
                 </div>
                 <div class="tv-specs">
-                    <div><span class="tv-k">Style</span><strong title="{{ $b['style'] }}">{{ $dash($b['style']) }}</strong></div>
-                    <div><span class="tv-k">Color</span><strong title="{{ $b['color'] }}">{{ $dash($b['color']) }}</strong></div>
+                    <div><span class="tv-k">Style</span><strong class="{{ $long($b['style']) }}" title="{{ $b['style'] }}">{{ $dash($b['style']) }}</strong></div>
+                    <div><span class="tv-k">Color</span><strong class="{{ $long($b['color']) }}" title="{{ $b['color'] }}">{{ $dash($b['color']) }}</strong></div>
                     <div><span class="tv-k">Order Qty</span><strong>{{ $num($b['order_qty']) ?: '—' }}</strong></div>
-                    <div><span class="tv-k">Product</span><strong title="{{ $b['product'] }}">{{ $dash($b['product']) }}</strong></div>
+                    <div><span class="tv-k">Product</span><strong class="{{ $long($b['product']) }}" title="{{ $b['product'] }}">{{ $dash($b['product']) }}</strong></div>
                     <div><span class="tv-k">Operators</span><strong>{{ $b['operators'] ?: '—' }}@if($b['helpers'])<small> + {{ $b['helpers'] }} helper</small>@endif</strong></div>
                     <div><span class="tv-k">Input Date</span><strong>{{ $b['input_date']?->format('d-M-y') ?? '—' }}</strong></div>
                     <div class="tv-span-2"><span class="tv-k">Line Chief</span><strong title="{{ $b['line_chief'] }}">{{ $dash($b['line_chief']) }}</strong></div>
