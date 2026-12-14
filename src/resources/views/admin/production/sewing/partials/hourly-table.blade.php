@@ -1,6 +1,8 @@
 {{--
     Daily Hourly Production Report table (screen and print). props: board (SewingBoard::rows), slots, breakHour, print (bool)
     Input Qty = all input to the line for that PO up to this day.
+    Grand Total = the line's output for that PO up to this day (earlier days + today).
+    Balance = Order Qty − the PO's output up to this day on every line.
     Three rows per line × PO: Output, Efficiency %, DHU % for every hour; grand total the same over all lines.
 --}}
 @php
@@ -19,7 +21,9 @@
             <th rowspan="2" class="text-right">Running Day</th><th rowspan="2" class="text-right">Target Eff %</th><th rowspan="2" class="text-right">Hourly Target</th>
             <th rowspan="2">Process</th>
             <th colspan="{{ count($slots) }}" class="text-center hr-hours">Hours</th>
-            <th rowspan="2" class="text-right">Total</th><th rowspan="2">Remarks</th>
+            <th rowspan="2" class="text-right">Total</th>
+            <th rowspan="2" class="text-right" title="This line's output for this style · color up to this day (earlier days + today)">Grand Total</th>
+            <th rowspan="2" class="text-right" title="Order Qty − output of this style · color up to this day (all lines)">Balance</th>
         </tr>
         <tr>
             @foreach($slots as $h => $slotLabel)
@@ -65,12 +69,13 @@
                     @endforeach
                     <td class="text-right"><strong>{{ $p === 'Output' ? number_format($row['out']) : ($p === 'Efficiency' ? ($pct($row['efficiency']) ?: '0%') : ($pct($row['dhu']) ?: '0%')) }}</strong></td>
                     @if($loop->first)
-                        <td rowspan="3">{{ $row['remarks'] }}</td>
+                        <td rowspan="3" class="text-right hr-big" title="Earlier days: {{ number_format($row['previous']) }} + today: {{ number_format($row['out']) }}">{{ number_format($row['grand']) }}</td>
+                        <td rowspan="3" class="text-right hr-big">{{ number_format($row['order_balance']) }}</td>
                     @endif
                 </tr>
             @endforeach
         @empty
-            <tr><td colspan="{{ 14 + count($slots) }}" class="text-center text-muted">No sewing production on this day.</td></tr>
+            <tr><td colspan="{{ 15 + count($slots) }}" class="text-center text-muted">No sewing production on this day.</td></tr>
         @endforelse
     </tbody>
     @if($rows->isNotEmpty())
@@ -96,7 +101,11 @@
                         <td class="text-center">{{ ! $any ? '' : ($p === 'Output' ? number_format($totals['hours'][$h]) : ($pct($p === 'Efficiency' ? $totals['hour_eff'][$h] : $totals['hour_dhu'][$h]) ?: '0%')) }}</td>
                     @endforeach
                     <td class="text-right">{{ $p === 'Output' ? number_format($totals['out']) : ($pct($p === 'Efficiency' ? $totals['efficiency'] : $totals['dhu']) ?: '0%') }}</td>
-                    @if($loop->first)<td rowspan="3"></td>@endif
+                    @if($loop->first)
+                        <td rowspan="3" class="text-right hr-big">{{ number_format($rows->sum('grand')) }}</td>
+                        {{-- a style · color on two lines counts once --}}
+                        <td rowspan="3" class="text-right hr-big">{{ number_format($rows->unique(fn ($r) => $r['po']->id)->sum('order_balance')) }}</td>
+                    @endif
                 </tr>
             @endforeach
         </tfoot>
