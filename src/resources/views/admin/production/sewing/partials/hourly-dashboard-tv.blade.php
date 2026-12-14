@@ -55,13 +55,13 @@
             </div>
             <table class="tv-table">
                 <colgroup>
-                    <col style="width:12%"><col style="width:10.5%"><col style="width:11%"><col style="width:11%"><col style="width:12.5%">
-                    <col style="width:12.5%"><col style="width:12%"><col style="width:9%"><col style="width:9.5%">
+                    <col style="width:14%"><col style="width:13%"><col style="width:14%"><col style="width:14%">
+                    <col style="width:15%"><col style="width:15%"><col style="width:15%">
                 </colgroup>
                 <thead>
                     <tr>
                         <th>Hour</th><th>Target</th><th>Output</th><th>Hour<br>gap</th><th>Cum.<br>target</th>
-                        <th>Cum.<br>output</th><th>Cum.<br>gap</th><th>Lost<br>min</th><th>Eff.<br>%</th>
+                        <th>Cum.<br>output</th><th>Cum.<br>gap</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -74,8 +74,6 @@
                             <td class="tv-calc">{{ $plain($row['cum_target']) }}</td>
                             <td class="tv-calc">{{ $plain($row['cum_output']) }}</td>
                             <td class="tv-calc {{ $gapClass($row['cum_gap']) }}">{{ $plainSign($row['cum_gap']) }}</td>
-                            <td>{{ $row['cells']['lost_min'] ?? '' }}</td>
-                            <td>{{ filled($row['cells']['efficiency'] ?? null) ? $row['cells']['efficiency'] : '' }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -85,7 +83,7 @@
                         <td>{{ $plain($b['total_target']) }}</td>
                         <td>{{ $plain($b['total_output']) }}</td>
                         <td class="{{ $gapClass($b['total_gap']) }}">{{ $plainSign($b['total_gap']) }}</td>
-                        <td colspan="5" class="tv-target">Target : <strong>{{ $plain($b['total_target']) ?: '—' }}</strong></td>
+                        <td colspan="3" class="tv-target">Target : <strong>{{ $plain($b['total_target']) ?: '—' }}</strong></td>
                     </tr>
                 </tfoot>
             </table>

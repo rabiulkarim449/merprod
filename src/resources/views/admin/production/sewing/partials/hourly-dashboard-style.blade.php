@@ -74,27 +74,27 @@
     .hb-tv .tv-specs strong small { font-size: 14px; font-weight: 600; color: #6b7a89; }
     .hb-tv .tv-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
     .hb-tv .tv-table th, .hb-tv .tv-table td { border: 1px solid #b8c4ce; text-align: center; vertical-align: middle; padding: 0 1px; white-space: nowrap; overflow: hidden; }
-    .hb-tv .tv-table thead th { background: #173449; color: #fff; font-size: 19px; font-weight: 700; line-height: 1.05; padding: 4px 0; }
+    .hb-tv .tv-table thead th { background: #173449; color: #fff; font-size: 17px; font-weight: 700; line-height: 1.05; padding: 4px 0; }
     .hb-tv .tv-table tbody tr { height: 62px; }
     .hb-tv .tv-table tbody tr.tv-idle { height: 34px; }
     .hb-tv .tv-table tbody tr.tv-idle .tv-slot { font-size: 17px; }
     .hb-tv .tv-table tbody tr.tv-idle .tv-slot small { display: inline; margin-left: 4px; }
-    .hb-tv .tv-table tbody td { font-size: 31px; font-weight: 700; color: #111; letter-spacing: -.5px; }
+    .hb-tv .tv-table tbody td { font-size: 26px; font-weight: 700; color: #111; letter-spacing: -.5px; }
     .hb-tv .tv-table tbody tr:nth-child(even) td { background: #fbfcfd; }
     .hb-tv .tv-table td.tv-calc { background: #eaf2f6 !important; }
     .hb-tv .tv-table td.tv-out { font-weight: 800; }
-    .hb-tv .tv-table .tv-slot { background: #fff5dc; font-size: 24px; font-weight: 700; color: #173449; }
+    .hb-tv .tv-table .tv-slot { background: #fff5dc; font-size: 21px; font-weight: 700; color: #173449; }
     .hb-tv .tv-table .tv-slot small { display: block; font-size: 12px; line-height: 1; font-weight: 700; color: #6c757d; }
     .hb-tv .tv-table tr.tv-ot .tv-slot { background: #f1f3f5; }
     .hb-tv .tv-table tr.tv-now td, .hb-tv .tv-table tr.tv-now th { box-shadow: inset 0 3px 0 #f59e0b, inset 0 -3px 0 #f59e0b; }
     .hb-tv .tv-table tr.tv-now .tv-slot { background: #f59e0b; color: #fff; }
-    .hb-tv .tv-table tfoot th, .hb-tv .tv-table tfoot td { background: #173449; color: #fff; font-size: 31px; font-weight: 800; height: 58px; }
+    .hb-tv .tv-table tfoot th, .hb-tv .tv-table tfoot td { background: #173449; color: #fff; font-size: 26px; font-weight: 800; height: 58px; }
     .hb-tv .tv-table tfoot th { font-size: 18px; text-transform: uppercase; padding: 0 2px; }
-    .hb-tv .tv-table tfoot .tv-target { text-align: right; padding-right: 14px; font-size: 22px; font-weight: 600; }
-    .hb-tv .tv-table tfoot .tv-target strong { font-size: 32px; color: #ffd166; }
+    .hb-tv .tv-table tfoot .tv-target { text-align: right; padding-right: 14px; font-size: 19px; font-weight: 600; }
+    .hb-tv .tv-table tfoot .tv-target strong { font-size: 27px; color: #ffd166; }
     .hb-tv .tv-table tfoot .tv-neg { color: #fca5a5; }
     .hb-tv .tv-table tfoot .tv-pos { color: #86efac; }
-    .hb-tv .tv-table tbody td.tv-neg { color: #c81e1e; font-weight: 800; font-size: 27px; }
+    .hb-tv .tv-table tbody td.tv-neg { color: #c81e1e; font-weight: 800; font-size: 24px; }
     .hb-tv .tv-table tbody td.tv-pos { color: #15803d; font-weight: 800; }
     .hb-tv .tv-notes-box { flex: 1 1 auto; background: #fffdf5; }
     /* Recovery actions under the hour table: Hour | Recovery action | Owner / due */
