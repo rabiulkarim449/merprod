@@ -71,7 +71,7 @@
                 <table class="table table-bordered table-sm align-middle op-table">
                     <thead>
                         <tr>
-                            <th style="width:40px">#</th><th style="width:52px">Photo</th><th>ID</th><th>Name</th><th>Line</th><th>Position</th>
+                            <th style="width:40px">#</th><th>ID</th><th>Name</th><th>Line</th><th>Position</th>
                             @unless($oneDay)<th class="text-right">Days</th>@endunless
                             <th class="text-right">Target</th><th class="text-right">Output</th><th class="text-right">Achv. %</th><th>Zone</th>
                         </tr>
@@ -80,7 +80,6 @@
                         @forelse($rows as $i => $r)
                             <tr class="op-row" data-card="{{ $i }}" title="Click: operator card">
                                 <td>{{ $i + 1 }}</td>
-                                <td class="text-center">@if($r['photo'])<img src="{{ $r['photo'] }}" class="op-thumb" alt="" onerror="this.outerHTML=this.dataset.alt" data-alt="{{ '<span class="op-thumb op-thumb-none">' . e(mb_substr($r['name'], 0, 1)) . '</span>' }}">@else<span class="op-thumb op-thumb-none">{{ mb_substr($r['name'], 0, 1) }}</span>@endif</td>
                                 <td><strong>{{ $r['code'] }}</strong></td>
                                 <td>{{ $r['name'] }}</td>
                                 <td>{{ $r['line'] ?? '—' }}</td>
@@ -92,14 +91,14 @@
                                 <td>@if($r['zone'])<span class="op-zone op-zone-{{ $r['zone'] }}">{{ \ME\MerchandisingSfl\Services\OperatorProduction::ZONES[$r['zone']] }}</span>@else<span class="text-muted">no target</span>@endif</td>
                             </tr>
                         @empty
-                            <tr><td colspan="{{ $oneDay ? 10 : 11 }}" class="text-center text-muted">No operator production in this period.@if($canAdd) <a href="{{ route('msfl.production.operator-production.entry', ['date' => $to->toDateString()]) }}">Make an entry</a>.@endif</td></tr>
+                            <tr><td colspan="{{ $oneDay ? 9 : 10 }}" class="text-center text-muted">No operator production in this period.@if($canAdd) <a href="{{ route('msfl.production.operator-production.entry', ['date' => $to->toDateString()]) }}">Make an entry</a>.@endif</td></tr>
                         @endforelse
                     </tbody>
                     @if($rows->isNotEmpty())
                         @php $tTarget = $rows->sum('target'); $tOut = $rows->filter(fn ($r) => $r['target'])->sum('output'); @endphp
                         <tfoot>
                             <tr class="op-total">
-                                <th colspan="{{ $oneDay ? 6 : 7 }}" class="text-right">Total</th>
+                                <th colspan="{{ $oneDay ? 5 : 6 }}" class="text-right">Total</th>
                                 <th class="text-right">{{ number_format($tTarget) }}</th>
                                 <th class="text-right">{{ number_format($rows->sum('output')) }}</th>
                                 <th class="text-right">{{ $pctTxt($tTarget ? round($tOut / $tTarget * 100, 1) : null) }}</th>
