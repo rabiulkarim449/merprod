@@ -157,8 +157,7 @@ class SewingBoard
             'grand' => $prev + $out,
             'balance' => max(0, $poCut - $poSewn), // style · color total cut − sewn on all lines
             'cut' => $poCut,
-            'po_sewn' => $poSewn, // style · color sewn to date on every line
-            'order_balance' => (int) $po->po_qty - $poSewn, // order qty − sewn to date (negative = over)
+            'input_balance' => (int) ($before->i ?? 0) + (int) ($today->i ?? 0) - $prev - $out, // line input − line output to date
             'work_min' => $workMin,
             'prod_min' => $prodMin,
             'efficiency' => $workMin > 0 ? round($prodMin / $workMin * 100, 2) : 0,
