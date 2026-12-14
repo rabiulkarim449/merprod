@@ -140,7 +140,7 @@
                     <div class="modal-body">
                         <h6 class="text-primary">Full screen slideshow</h6>
                         <div class="form-row">
-                            <div class="col-4 mb-2"><label class="small mb-1">How many operators (top)</label><input type="number" name="top_n" min="1" max="200" class="form-control form-control-sm" value="{{ $settings['top_n'] }}" required></div>
+                            <div class="col-4 mb-2"><label class="small mb-1">How many operators</label><input type="number" name="top_n" min="1" max="200" class="form-control form-control-sm" value="{{ $settings['top_n'] }}" required></div>
                             <div class="col-4 mb-2">
                                 <label class="small mb-1">Operators per slide</label>
                                 <select name="per_slide" class="form-control form-control-sm">
