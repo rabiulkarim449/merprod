@@ -103,10 +103,11 @@ class OperatorProductionController extends Controller
         $request->validate([
             'top_n' => ['required', 'integer', 'min:1', 'max:200'],
             'seconds' => ['required', 'integer', 'min:3', 'max:120'],
+            'per_slide' => ['required', 'integer', 'min:1', 'max:4'],
             'green' => ['required', 'integer', 'min:1', 'max:500'],
             'yellow' => ['required', 'integer', 'min:0', 'max:500', 'lte:green'],
         ], ['yellow.lte' => 'The Yellow zone must start below (or at) the Green zone.']);
-        $this->op->saveSettings($request->only(array_keys(OperatorProduction::DEFAULTS)));
+        $this->op->saveSettings($request->only(['top_n', 'seconds', 'per_slide', 'green', 'yellow']));
 
         return back()->with('success', 'Settings saved.');
     }

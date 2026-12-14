@@ -27,7 +27,8 @@ class OperatorProduction
     public const DEFAULTS = [
         'top_n' => 10,          // how many cards in the slideshow
         'order' => 'best',      // best = highest % first · worst = lowest first
-        'seconds' => 8,         // each card stays this long
+        'seconds' => 8,         // each slide stays this long
+        'per_slide' => 1,       // cards side by side on one slide (1–4)
         'day' => 'yesterday',   // yesterday (last day with entries before today) · today
         'green' => 90,          // % from which an operator is in the Green zone
         'yellow' => 75,         // % from which Yellow (below = Red)
@@ -41,18 +42,21 @@ class OperatorProduction
     {
         $saved = ReportInput::forRows(self::REPORT, [self::SETTINGS_ROW])[self::SETTINGS_ROW] ?? [];
 
-        $s = array_merge(self::DEFAULTS, array_intersect_key($saved, self::DEFAULTS));
-        foreach (['top_n', 'seconds', 'green', 'yellow'] as $k) {
+        // Order / day / line / zone are fixed (best first, yesterday, all); only these are set on the Settings form.
+        $s = array_merge(self::DEFAULTS, array_intersect_key($saved, array_flip(['top_n', 'seconds', 'per_slide', 'green', 'yellow'])));
+        foreach (['top_n', 'seconds', 'per_slide', 'green', 'yellow'] as $k) {
             $s[$k] = (int) $s[$k];
         }
 
         return $s;
     }
 
-    /** Validated settings (from the Settings form) → saved. */
+    /** Validated settings (from the Settings form) → saved; fields left out keep their saved value. */
     public function saveSettings(array $in): void
     {
+        $in += $this->settings();
         $clean = [
+            'per_slide' => max(1, min(4, (int) ($in['per_slide'] ?? 1))),
             'top_n' => max(1, min(200, (int) ($in['top_n'] ?? self::DEFAULTS['top_n']))),
             'order' => ($in['order'] ?? '') === 'worst' ? 'worst' : 'best',
             'seconds' => max(3, min(120, (int) ($in['seconds'] ?? self::DEFAULTS['seconds']))),

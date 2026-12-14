@@ -54,20 +54,26 @@
     .op-slide { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; transition: transform .85s ease, opacity .85s ease; transform: translateX(0); }
     .op-slide.op-in { transform: translateX(100%); opacity: 0; transition: none; }
     .op-slide.op-out { transform: translateX(-100%); opacity: 0; }
-    .op-card-big { width: min(1100px, 92vw); border-radius: 18px; }
-    .op-card-big .op-card-top { gap: 44px; padding: 36px 44px 28px; }
-    .op-card-big .op-card-photo { width: min(300px, 22vh); height: min(360px, 27vh); }
-    .op-card-big .op-k { font-size: 22px; margin-top: 8px; }
-    .op-card-big .op-v { font-size: 34px; }
-    .op-card-big .op-v-id, .op-card-big .op-v-name { font-size: 48px; }
-    .op-card-big .op-boxes { gap: 22px; padding: 28px 44px 10px; }
-    .op-card-big .op-box { padding: 18px 6px 14px; border-radius: 14px; }
-    .op-card-big .op-box-k { font-size: 24px; }
-    .op-card-big .op-box-v { font-size: 80px; }
-    .op-card-big .op-remark { padding: 10px 44px 34px; }
-    .op-card-big .op-remark-v { font-size: 56px; }
-    .op-card-big .op-bar { height: 40px; border-radius: 12px; }
-    .op-card-big .op-card-rank { font-size: 24px; padding: 4px 16px; }
+    /* Slideshow card: sizes follow --s (1 card per slide = 1; 2 / 3 / 4 cards side by side = smaller). */
+    .op-slide { gap: calc(28px * var(--s)); }
+    .op-per-1 { --s: 1; } .op-per-2 { --s: .72; } .op-per-3 { --s: .56; } .op-per-4 { --s: .46; }
+    .op-card-big { flex: 0 1 auto; width: min(1100px, 92vw); border-radius: 18px; }
+    .op-per-2 .op-card-big, .op-per-3 .op-card-big, .op-per-4 .op-card-big { width: calc((100% - (var(--n) - 1) * 28px * var(--s)) / var(--n)); }
+    .op-per-2 { --n: 2; } .op-per-3 { --n: 3; } .op-per-4 { --n: 4; }
+    .op-card-big .op-card-top { gap: calc(44px * var(--s)); padding: calc(36px * var(--s)) calc(44px * var(--s)) calc(28px * var(--s)); }
+    .op-card-big .op-card-photo { width: calc(min(300px, 22vh) * var(--s) + 40px * (1 - var(--s))); height: calc(min(360px, 27vh) * var(--s) + 48px * (1 - var(--s))); }
+    .op-card-big .op-k { font-size: calc(22px * var(--s) + 3px); margin-top: calc(8px * var(--s)); }
+    .op-card-big .op-v { font-size: calc(34px * var(--s) + 2px); }
+    .op-card-big .op-v-id, .op-card-big .op-v-name { font-size: calc(48px * var(--s) + 2px); }
+    .op-card-big .op-boxes { gap: calc(22px * var(--s)); padding: calc(28px * var(--s)) calc(44px * var(--s)) calc(10px * var(--s)); }
+    .op-card-big .op-box { padding: calc(18px * var(--s)) 6px calc(14px * var(--s)); border-radius: 14px; }
+    .op-card-big .op-box-k { font-size: calc(24px * var(--s) + 2px); }
+    .op-card-big .op-box-v { font-size: calc(80px * var(--s)); }
+    .op-card-big .op-remark { padding: calc(10px * var(--s)) calc(44px * var(--s)) calc(34px * var(--s)); }
+    .op-card-big .op-remark-v { font-size: calc(56px * var(--s)); }
+    .op-card-big .op-bar { height: calc(40px * var(--s)); border-radius: 12px; }
+    .op-card-big .op-card-initial { font-size: calc(120px * var(--s)); }
+    .op-card-big .op-card-rank { font-size: calc(24px * var(--s)); padding: 4px 16px; }
     .op-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 32px; color: #52606d; }
     .op-progress { flex: 0 0 6px; background: #d5dee6; }
     .op-progress > div { height: 100%; width: 0; background: #1e2a44; }

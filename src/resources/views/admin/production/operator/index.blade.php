@@ -85,7 +85,7 @@
                         @forelse($rows as $i => $r)
                             <tr class="op-row" data-card="{{ $i }}" title="Click: operator card">
                                 <td>{{ $i + 1 }}</td>
-                                <td class="text-center">@if($r['photo'])<img src="{{ $r['photo'] }}" class="op-thumb" alt="">@else<span class="op-thumb op-thumb-none">{{ mb_substr($r['name'], 0, 1) }}</span>@endif</td>
+                                <td class="text-center">@if($r['photo'])<img src="{{ $r['photo'] }}" class="op-thumb" alt="" onerror="this.outerHTML=this.dataset.alt" data-alt="{{ '<span class="op-thumb op-thumb-none">' . e(mb_substr($r['name'], 0, 1)) . '</span>' }}">@else<span class="op-thumb op-thumb-none">{{ mb_substr($r['name'], 0, 1) }}</span>@endif</td>
                                 <td><strong>{{ $r['code'] }}</strong></td>
                                 <td>{{ $r['name'] }}</td>
                                 <td>{{ $r['line'] ?? '—' }}</td>
@@ -140,37 +140,16 @@
                     <div class="modal-body">
                         <h6 class="text-primary">Full screen slideshow</h6>
                         <div class="form-row">
-                            <div class="col-6 mb-2"><label class="small mb-1">How many operators (top)</label><input type="number" name="top_n" min="1" max="200" class="form-control form-control-sm" value="{{ $settings['top_n'] }}" required></div>
-                            <div class="col-6 mb-2"><label class="small mb-1">Seconds per card</label><input type="number" name="seconds" min="3" max="120" class="form-control form-control-sm" value="{{ $settings['seconds'] }}" required></div>
-                            <div class="col-6 mb-2">
-                                <label class="small mb-1">Order</label>
-                                <select name="order" class="form-control form-control-sm">
-                                    <option value="best" @selected($settings['order'] === 'best')>Best first (highest %)</option>
-                                    <option value="worst" @selected($settings['order'] === 'worst')>Lowest first (Red zone first)</option>
+                            <div class="col-4 mb-2"><label class="small mb-1">How many operators (top)</label><input type="number" name="top_n" min="1" max="200" class="form-control form-control-sm" value="{{ $settings['top_n'] }}" required></div>
+                            <div class="col-4 mb-2">
+                                <label class="small mb-1">Operators per slide</label>
+                                <select name="per_slide" class="form-control form-control-sm">
+                                    @foreach([1, 2, 3, 4] as $n)<option value="{{ $n }}" @selected($settings['per_slide'] === $n)>{{ $n }}</option>@endforeach
                                 </select>
                             </div>
-                            <div class="col-6 mb-2">
-                                <label class="small mb-1">Day</label>
-                                <select name="day" class="form-control form-control-sm">
-                                    <option value="yesterday" @selected($settings['day'] === 'yesterday')>Yesterday (last day entered)</option>
-                                    <option value="today" @selected($settings['day'] === 'today')>Today (entered so far)</option>
-                                </select>
-                            </div>
-                            <div class="col-6 mb-2">
-                                <label class="small mb-1">Line</label>
-                                <select name="line_id" class="form-control form-control-sm">
-                                    <option value="">All lines</option>
-                                    @foreach($lines as $line)<option value="{{ $line->id }}" @selected((string) $settings['line_id'] === (string) $line->id)>{{ $line->name }}</option>@endforeach
-                                </select>
-                            </div>
-                            <div class="col-6 mb-2">
-                                <label class="small mb-1">Zone</label>
-                                <select name="zone" class="form-control form-control-sm">
-                                    <option value="">All zones</option>
-                                    @foreach(\ME\MerchandisingSfl\Services\OperatorProduction::ZONES as $k => $label)<option value="{{ $k }}" @selected($settings['zone'] === $k)>{{ $label }}</option>@endforeach
-                                </select>
-                            </div>
+                            <div class="col-4 mb-2"><label class="small mb-1">Seconds per slide</label><input type="number" name="seconds" min="3" max="120" class="form-control form-control-sm" value="{{ $settings['seconds'] }}" required></div>
                         </div>
+                        <p class="small text-muted mb-2">Best first (highest %), yesterday's figures (the last day entered), all lines.</p>
                         <h6 class="text-primary mt-2">Zones (Achievement %)</h6>
                         <div class="form-row">
                             <div class="col-6 mb-2"><label class="small mb-1">Green from (%)</label><input type="number" name="green" min="1" max="500" class="form-control form-control-sm" value="{{ $settings['green'] }}" required></div>
@@ -218,7 +197,7 @@
 
         @if($canFull)
             var full = document.getElementById('opFull'), stage = document.getElementById('opStage');
-            var slides = @json($slideRows), seconds = {{ (int) $settings['seconds'] }}, dayTxt = @json($slideDay?->format('d-m-Y'));
+            var slides = @json($slideRows), seconds = {{ (int) $settings['seconds'] }}, per = {{ (int) $settings['per_slide'] }}, dayTxt = @json($slideDay?->format('d-m-Y'));
             var targetLabel = @json($settings['day'] === 'today' ? "Today's Target" : "Yesterday's Target");
             var idx = 0, timer = null, KEY = 'msflOperatorFs';
 
@@ -229,20 +208,25 @@
                     count.textContent = '';
                     return;
                 }
-                idx = (i + slides.length) % slides.length;
+                var pages = Math.ceil(slides.length / per);
+                idx = (i + pages) % pages;
                 var el = document.createElement('div');
-                el.className = 'op-slide' + (animate ? ' op-in' : '');
-                el.innerHTML = opCard(slides[idx], { big: true, targetLabel: targetLabel, rank: idx + 1 });
+                el.className = 'op-slide op-per-' + per + (animate ? ' op-in' : '');
+                var html = '';
+                for (var k = idx * per; k < Math.min(slides.length, idx * per + per); k++) {
+                    html += opCard(slides[k], { big: true, targetLabel: targetLabel, rank: k + 1 });
+                }
+                el.innerHTML = html;
                 var old = stage.querySelector('.op-slide:not(.op-out)');
                 if (old && animate) { old.classList.add('op-out'); setTimeout(function () { old.remove(); }, 900); } else { stage.innerHTML = ''; }
                 stage.appendChild(el);
                 if (animate) requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.remove('op-in'); }); });
-                count.textContent = (idx + 1) + ' / ' + slides.length;
+                count.textContent = pages > 1 ? (idx + 1) + ' / ' + pages : '';
                 var bar = document.getElementById('opProgress');
                 bar.style.transition = 'none'; bar.style.width = '0';
                 requestAnimationFrame(function () { requestAnimationFrame(function () { bar.style.transition = 'width ' + seconds + 's linear'; bar.style.width = '100%'; }); });
             }
-            function play() { clearInterval(timer); if (slides.length > 1) timer = setInterval(function () { show(idx + 1, true); }, seconds * 1000); }
+            function play() { clearInterval(timer); if (slides.length > per) timer = setInterval(function () { show(idx + 1, true); }, seconds * 1000); }
             function setFs(on) {
                 full.classList.toggle('op-fs-on', on);
                 document.body.classList.toggle('op-fs-body', on);
@@ -285,15 +269,15 @@
                         var m = html.match(/<script type="application\/json" id="opSlidesData">([\s\S]*?)<\/script>/);
                         if (!m) return;
                         var d = JSON.parse(m[1]);
-                        slides = d.slides; seconds = d.seconds; dayTxt = d.day; targetLabel = d.targetLabel;
+                        slides = d.slides; seconds = d.seconds; per = d.per; dayTxt = d.day; targetLabel = d.targetLabel;
                         document.getElementById('opFsDay').textContent = dayTxt ? '(' + dayTxt + ')' : '';
-                        if (full.classList.contains('op-fs-on')) { if (idx >= slides.length) idx = 0; play(); }
+                        if (full.classList.contains('op-fs-on')) { if (idx * per >= slides.length) idx = 0; play(); }
                     }).catch(function () {});
             }, 300000);
         @endif
     })();
 </script>
 @if($canFull)
-    <script type="application/json" id="opSlidesData">{!! json_encode(['slides' => $slideRows, 'seconds' => (int) $settings['seconds'], 'day' => $slideDay?->format('d-m-Y'), 'targetLabel' => $settings['day'] === 'today' ? "Today's Target" : "Yesterday's Target"], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
+    <script type="application/json" id="opSlidesData">{!! json_encode(['slides' => $slideRows, 'seconds' => (int) $settings['seconds'], 'per' => (int) $settings['per_slide'], 'day' => $slideDay?->format('d-m-Y'), 'targetLabel' => $settings['day'] === 'today' ? "Today's Target" : "Yesterday's Target"], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
 @endif
 @endsection

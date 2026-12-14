@@ -7,7 +7,9 @@
         var num = function (v) { return v == null ? '—' : Number(v).toLocaleString('en-US'); };
         var pct = r.pct == null ? '—' : (Math.round(r.pct) === r.pct ? r.pct : r.pct.toFixed(1)) + '%';
         var zones = { green: 'Green Zone', yellow: 'Yellow Zone', red: 'Red Zone' };
-        var photo = r.photo ? '<img src="' + esc(r.photo) + '" alt="">' : '<span class="op-card-initial">' + esc((r.name || '?').charAt(0)) + '</span>';
+        var initial = '<span class="op-card-initial">' + esc((r.name || '?').charAt(0)) + '</span>';
+        // A photo that does not load (file missing) shows the first letter instead.
+        var photo = r.photo ? '<img src="' + esc(r.photo) + '" alt="" onerror="this.outerHTML=this.dataset.alt" data-alt="' + esc(initial) + '">' : initial;
         return '<div class="op-card' + (o.big ? ' op-card-big' : '') + ' op-card-' + (r.zone || 'none') + '">'
             + (o.title ? '<div class="op-card-head"><div class="op-card-company">' + esc(@json(general()->title ?? '')) + '</div><div class="op-card-title">' + esc(o.title) + '</div></div>' : '')
             + '<div class="op-card-top"><div class="op-card-photo">' + photo + (o.rank ? '<span class="op-card-rank">#' + o.rank + '</span>' : '') + '</div>'
