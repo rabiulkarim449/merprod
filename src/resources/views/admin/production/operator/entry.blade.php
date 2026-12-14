@@ -1,0 +1,189 @@
+@extends(adminTheme() . 'layouts.app')
+
+@section('title')
+    <title>{{ websiteTitle('Operator Production — Entry') }}</title>
+@endsection
+
+@php
+    $operations = \Illuminate\Support\Facades\DB::table('msfl_operations')->whereNull('deleted_at')->orderBy('name')->distinct()->limit(2000)->pluck('name');
+    // Hourly columns open by default once any operator of this day was entered by the hour.
+    $hourlyOn = old('hourly_on') !== null ? (bool) old('hourly_on') : $rows->contains(fn ($r) => ! empty($r['hourly']));
+    $old = old('rows', []);
+@endphp
+
+@section('contents')
+<div class="flex-grow-1 msfl-module">
+    @include('merchandising-sfl::admin.partials.alerts')
+    @include('merchandising-sfl::admin.partials.ui-kit')
+    @include('merchandising-sfl::admin.production.operator.partials.style')
+    <style>
+        .op-entry td, .op-entry th { vertical-align: middle; white-space: nowrap; }
+        .op-entry input.form-control { height: 28px; padding: 2px 6px; font-size: 13px; }
+        .op-entry .op-num { width: 80px; text-align: right; }
+        .op-entry .op-hr { width: 58px; text-align: right; padding: 2px 4px !important; }
+        .op-entry .op-pos { min-width: 190px; }
+        .op-entry .op-rem { min-width: 140px; }
+        .op-entry .op-h { background: #fff8e6; }
+        .op-entry:not(.op-hourly) .op-h { display: none; }
+        .op-entry .op-carried { font-size: 10px; color: #64748b; display: block; line-height: 1; }
+        .op-entry tr.op-saved td:first-child { box-shadow: inset 3px 0 0 #16a34a; }
+        .op-entry input[readonly] { background: #eef2f6; }
+    </style>
+
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
+            <h4 class="mb-0">Operator Production — Entry <small class="text-muted">{{ $date->format('d M Y') }}{{ $line ? ' · ' . $line->name : '' }}</small></h4>
+            <a href="{{ route('msfl.production.operator-production.index', ['from' => $date->toDateString(), 'line_id' => $line?->id]) }}" class="btn btn-sm ui-act ui-act-nav"><i class="fa-solid fa-table-list"></i> Report</a>
+        </div>
+        <div class="card-body">
+            <form method="GET" class="row mb-3 align-items-end">
+                <div class="col-md-2 mb-2"><label class="small mb-1">Date</label><input type="date" name="date" class="form-control form-control-sm" value="{{ $date->toDateString() }}" max="{{ now()->toDateString() }}" required></div>
+                <div class="col-md-3 mb-2">
+                    <label class="small mb-1">Line</label>
+                    <select name="line_id" class="form-control form-control-sm msfl-select2" required>
+                        <option value="">— Select line —</option>
+                        @foreach($lines as $l)<option value="{{ $l->id }}" @selected($line?->id === $l->id)>{{ $l->name }}</option>@endforeach
+                    </select>
+                </div>
+                <div class="col-md-2 mb-2"><button type="submit" class="btn btn-sm ui-act ui-act-filter"><i class="fa-solid fa-arrow-right"></i> Load</button></div>
+            </form>
+
+            @if(! $line)
+                <p class="text-muted">Pick the date and the line, then <strong>Load</strong>: the line's operators (HR → Floor / Line) come with their last target and position.</p>
+            @else
+                <div class="d-flex flex-wrap align-items-center mb-2" style="gap:12px">
+                    <div class="custom-control custom-switch">
+                        <input type="checkbox" class="custom-control-input" id="opHourlyToggle" @checked($hourlyOn)>
+                        <label class="custom-control-label" for="opHourlyToggle">Hourly entry (piece count hour by hour)</label>
+                    </div>
+                    <div style="min-width:320px" class="d-flex align-items-center">
+                        <select id="opAddEmp" class="form-control form-control-sm" style="width:260px"></select>
+                        <button type="button" class="btn btn-sm ui-act ui-act-create ml-1" id="opAddBtn"><i class="fa-solid fa-user-plus"></i> Add operator</button>
+                    </div>
+                    <span class="small text-muted">Green ≥ {{ $settings['green'] }}% · Yellow ≥ {{ $settings['yellow'] }}% · Red below</span>
+                </div>
+
+                <form method="POST" action="{{ route('msfl.production.operator-production.store') }}" id="opForm">
+                    @csrf
+                    <input type="hidden" name="date" value="{{ $date->toDateString() }}">
+                    <input type="hidden" name="line_id" value="{{ $line->id }}">
+                    <input type="hidden" name="hourly_on" id="opHourlyOn" value="{{ $hourlyOn ? 1 : 0 }}">
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm op-entry {{ $hourlyOn ? 'op-hourly' : '' }}" id="opEntry">
+                            <thead>
+                                <tr>
+                                    <th>#</th><th>ID</th><th>Name</th><th>Position / Operation</th><th class="text-right">Target</th>
+                                    @foreach($hours as $h => $label)<th class="op-h text-center small">{{ $label }}</th>@endforeach
+                                    <th class="text-right">Output</th><th class="text-right">Achv. %</th><th>Zone</th><th>Remarks</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($rows as $i => $r)
+                                    @php
+                                        $o = $old[$r['id']] ?? null;
+                                        $n = 'rows[' . $r['id'] . ']';
+                                        $hourly = $o['hourly'] ?? $r['hourly'];
+                                    @endphp
+                                    <tr class="{{ $r['saved'] ? 'op-saved' : '' }}" data-row>
+                                        <td>{{ $i + 1 }}</td>
+                                        <td><strong>{{ $r['code'] }}</strong></td>
+                                        <td>{{ $r['name'] }}@if($r['other_line'])<br><small class="text-danger">saved on {{ $r['other_line'] }} — saving moves it here</small>@endif</td>
+                                        <td><input type="text" name="{{ $n }}[position]" class="form-control op-pos" list="opOps" maxlength="150" value="{{ $o['position'] ?? $r['position'] }}" placeholder="{{ $r['designation'] }}"></td>
+                                        <td>
+                                            <input type="number" min="0" name="{{ $n }}[target]" class="form-control op-num" data-target value="{{ $o['target'] ?? $r['target'] }}">
+                                            @if($r['carried'])<span class="op-carried">last target</span>@endif
+                                        </td>
+                                        @foreach($hours as $h => $label)
+                                            <td class="op-h"><input type="number" min="0" name="{{ $n }}[hourly][{{ $h }}]" class="form-control op-hr" data-hour value="{{ $hourly[$h] ?? '' }}"></td>
+                                        @endforeach
+                                        <td><input type="number" min="0" name="{{ $n }}[output]" class="form-control op-num" data-output value="{{ $o['output'] ?? $r['output'] }}"></td>
+                                        <td class="text-right" data-pct></td>
+                                        <td data-zone></td>
+                                        <td><input type="text" name="{{ $n }}[remarks]" class="form-control op-rem" maxlength="255" value="{{ $o['remarks'] ?? $r['remarks'] }}"></td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="{{ 9 + count($hours) }}" class="text-muted text-center">No operator on this line yet. Set the line on the employee in HR (Floor / Line), or add operators by ID above.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                    <datalist id="opOps">@foreach($operations as $op)<option value="{{ $op }}">@endforeach</datalist>
+                    @if($rows->isNotEmpty())
+                        <div class="text-right"><button type="submit" class="btn btn-sm btn-success"><i class="fa-solid fa-floppy-disk"></i> Save</button></div>
+                    @endif
+                </form>
+                <p class="small text-muted mt-2 mb-0">
+                    Write the pieces from the operators' books: the day's <strong>Output</strong>, or switch on <strong>Hourly entry</strong> and fill the hours (any time, as often as needed; Output = the hours added up).
+                    <strong>Target</strong> and <strong>Position</strong> come from the operator's last entry — change them and the new ones carry on from this day.
+                    An operator with an empty Output is not saved (an earlier saved one is removed@unless($canDelete) — needs the Delete permission@endunless).
+                    @unless($canEdit) Changing a saved operator needs the Edit permission. @endunless
+                </p>
+            @endif
+        </div>
+    </div>
+</div>
+@include('merchandising-sfl::admin.partials.select2-init')
+@if($line)
+@push('js')
+<script>
+    (function () {
+        var table = document.getElementById('opEntry'), toggle = document.getElementById('opHourlyToggle');
+        var green = {{ (int) $settings['green'] }}, yellow = {{ (int) $settings['yellow'] }};
+        var zones = { green: ['Green', 'op-zone-green'], yellow: ['Yellow', 'op-zone-yellow'], red: ['Red', 'op-zone-red'] };
+        var dirty = false;
+        function calc(tr) {
+            var hours = tr.querySelectorAll('[data-hour]'), out = tr.querySelector('[data-output]');
+            var on = table.classList.contains('op-hourly'), any = false, sum = 0;
+            hours.forEach(function (i) { if (i.value !== '') { any = true; sum += parseInt(i.value, 10) || 0; } });
+            if (on && any) { out.value = sum; out.readOnly = true; } else { out.readOnly = false; }
+            var t = parseInt(tr.querySelector('[data-target]').value, 10), o = out.value === '' ? null : parseInt(out.value, 10);
+            var pctCell = tr.querySelector('[data-pct]'), zoneCell = tr.querySelector('[data-zone]');
+            if (!t || o === null) { pctCell.textContent = ''; zoneCell.innerHTML = ''; return; }
+            var p = Math.round(o / t * 1000) / 10, z = p >= green ? 'green' : (p >= yellow ? 'yellow' : 'red');
+            pctCell.innerHTML = '<strong class="op-z-' + z + '">' + p + '%</strong>';
+            zoneCell.innerHTML = '<span class="op-zone ' + zones[z][1] + '">' + zones[z][0] + '</span>';
+        }
+        table.querySelectorAll('tr[data-row]').forEach(calc);
+        table.addEventListener('input', function (e) { var tr = e.target.closest('tr[data-row]'); if (tr) { calc(tr); dirty = true; } });
+        toggle.addEventListener('change', function () {
+            table.classList.toggle('op-hourly', toggle.checked);
+            document.getElementById('opHourlyOn').value = toggle.checked ? 1 : 0;
+            table.querySelectorAll('tr[data-row]').forEach(calc);
+        });
+        // Hourly off: the hour boxes are not sent (the typed Output counts).
+        document.getElementById('opForm').addEventListener('submit', function () {
+            dirty = false;
+            if (!toggle.checked) table.querySelectorAll('[data-hour]').forEach(function (i) { i.disabled = true; });
+        });
+        window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+        // Enter moves down the same column (fast typing from the books).
+        table.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+            e.preventDefault();
+            var td = e.target.closest('td'), tr = td.parentElement, col = Array.prototype.indexOf.call(tr.children, td);
+            var next = tr.nextElementSibling && tr.nextElementSibling.children[col] && tr.nextElementSibling.children[col].querySelector('input');
+            if (next) { next.focus(); next.select(); }
+        });
+
+        // Add operator by ID / name: the page reloads with them on the list (typed figures are kept only after Save).
+        $('#opAddEmp').select2({
+            width: '260px', placeholder: 'Operator ID or name', minimumInputLength: 1,
+            ajax: { url: @json(route('msfl.production.operator-production.employees')), dataType: 'json', delay: 250, data: function (p) { return { q: p.term }; } },
+        });
+        document.getElementById('opAddBtn').addEventListener('click', function () {
+            var id = $('#opAddEmp').val();
+            if (!id) return;
+            if (dirty && !confirm('Unsaved figures on this page will be lost. Add the operator anyway?')) return;
+            dirty = false;
+            var u = new URL(location.href), add = (u.searchParams.get('add') || '').split(',').filter(Boolean);
+            if (add.indexOf(String(id)) < 0) add.push(id);
+            u.searchParams.set('add', add.join(','));
+            u.searchParams.set('date', @json($date->toDateString()));
+            u.searchParams.set('line_id', @json($line->id));
+            location.href = u.toString();
+        });
+    })();
+</script>
+@endpush
+@endif
+@endsection

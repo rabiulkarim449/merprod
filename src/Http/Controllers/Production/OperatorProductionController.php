@@ -1,0 +1,136 @@
+<?php
+
+namespace ME\MerchandisingSfl\Http\Controllers\Production;
+
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+use ME\MerchandisingSfl\Http\Controllers\Controller;
+use ME\MerchandisingSfl\Models\Line;
+use ME\MerchandisingSfl\Services\OperatorProduction;
+use ME\MerchandisingSfl\Support\Lookups;
+
+/**
+ * Operator Production — pieces per operator per day (from the operators' note books), report
+ * (one day or From–To), an operator's card, and a full-screen slideshow of the cards (TV).
+ * Permissions: msfl_operator_production.list / add / edit / delete / fullscreen / settings.
+ */
+class OperatorProductionController extends Controller
+{
+    private const P = 'msfl_operator_production.';
+
+    public function __construct(private readonly OperatorProduction $op)
+    {
+    }
+
+    public function index(Request $request): View
+    {
+        $this->authorize(self::P . 'list');
+        $settings = $this->op->settings();
+        [$from, $to] = $this->range($request);
+        $zone = isset(OperatorProduction::ZONES[$request->input('zone')]) ? $request->input('zone') : null;
+        $rows = $this->op->report($from, $to, $request->integer('line_id') ?: null, $zone, $settings);
+        $user = $request->user();
+        $canFull = (bool) $user?->can(self::P . 'fullscreen');
+        [$slideDay, $slides] = $canFull ? $this->op->slides($settings) : [null, collect()];
+
+        return view('merchandising-sfl::admin.production.operator.index', [
+            'from' => $from,
+            'to' => $to,
+            'rows' => $rows,
+            'lines' => Lookups::lines(),
+            'settings' => $settings,
+            'slideDay' => $slideDay,
+            'slides' => $slides,
+            'hours' => OperatorProduction::hours(),
+            'canAdd' => (bool) $user?->can(self::P . 'add'),
+            'canFull' => $canFull,
+            'canSettings' => (bool) $user?->can(self::P . 'settings'),
+        ]);
+    }
+
+    public function entry(Request $request): View
+    {
+        $this->authorize(self::P . 'add');
+        $date = $this->day($request->input('date'));
+        $line = $request->filled('line_id') ? Line::query()->find($request->integer('line_id')) : null;
+        $extra = array_filter(array_map('intval', explode(',', (string) $request->input('add', ''))));
+
+        return view('merchandising-sfl::admin.production.operator.entry', [
+            'date' => $date,
+            'line' => $line,
+            'lines' => Lookups::lines(),
+            'rows' => $line ? $this->op->entryRows($date, $line, $extra) : collect(),
+            'hours' => OperatorProduction::hours(),
+            'settings' => $this->op->settings(),
+            'canEdit' => (bool) $request->user()?->can(self::P . 'edit'),
+            'canDelete' => (bool) $request->user()?->can(self::P . 'delete'),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $this->authorize(self::P . 'add');
+        $request->validate(['date' => ['required', 'date', 'before_or_equal:today'], 'line_id' => ['required', 'integer'], 'rows' => ['array']]);
+        $date = $this->day($request->input('date'));
+        $line = Line::query()->findOrFail($request->integer('line_id'));
+
+        [$added, $changed, $removed, $errors] = $this->op->save($date, $line, (array) $request->input('rows', []),
+            (bool) $request->user()?->can(self::P . 'edit'), (bool) $request->user()?->can(self::P . 'delete'));
+        if ($errors) {
+            return back()->withErrors($errors)->withInput();
+        }
+
+        $msg = collect(['added' => $added, 'changed' => $changed, 'removed' => $removed])->filter()->map(fn ($n, $k) => "{$n} {$k}")->implode(', ');
+
+        return redirect()->route('msfl.production.operator-production.entry', ['date' => $date->toDateString(), 'line_id' => $line->id])
+            ->with('success', $msg ? 'Saved: ' . $msg . '.' : 'Nothing changed.');
+    }
+
+    /** "Add operator" box on the entry page (select2): by card ID or name. */
+    public function employees(Request $request): JsonResponse
+    {
+        $this->authorize(self::P . 'add');
+
+        return response()->json(['results' => $this->op->search((string) $request->input('q', ''))]);
+    }
+
+    public function settings(Request $request): RedirectResponse
+    {
+        $this->authorize(self::P . 'settings');
+        $request->validate([
+            'top_n' => ['required', 'integer', 'min:1', 'max:200'],
+            'seconds' => ['required', 'integer', 'min:3', 'max:120'],
+            'green' => ['required', 'integer', 'min:1', 'max:500'],
+            'yellow' => ['required', 'integer', 'min:0', 'max:500', 'lte:green'],
+        ], ['yellow.lte' => 'The Yellow zone must start below (or at) the Green zone.']);
+        $this->op->saveSettings($request->only(array_keys(OperatorProduction::DEFAULTS)));
+
+        return back()->with('success', 'Settings saved.');
+    }
+
+    /** From–To of the report; one day (today) by default. */
+    private function range(Request $request): array
+    {
+        $from = $this->day($request->input('from'));
+        $to = $request->filled('to') ? $this->day($request->input('to')) : $from->copy();
+        if ($to->lt($from)) {
+            [$from, $to] = [$to, $from];
+        }
+
+        return [$from, $to];
+    }
+
+    private function day($value): Carbon
+    {
+        try {
+            $d = $value ? Carbon::parse($value)->startOfDay() : today();
+        } catch (\Throwable) {
+            $d = today();
+        }
+
+        return $d->greaterThan(today()) ? today() : $d;
+    }
+}

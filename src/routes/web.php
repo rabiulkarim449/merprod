@@ -195,6 +195,15 @@ Route::middleware($route['middleware'] ?? ['web', 'auth'])
             Route::post('sewing/hourly-board', [\ME\MerchandisingSfl\Http\Controllers\Production\HourlyDashboardController::class, 'save'])->name('hourly-board.save');
             Route::get('sewing/hourly-board/print', [\ME\MerchandisingSfl\Http\Controllers\Production\HourlyDashboardController::class, 'print'])->name('hourly-board.print')->middleware(HideBuyers::class);
 
+            // Operator Production: pieces per operator per day, report, card and full-screen slideshow.
+            Route::prefix('operator-production')->name('operator-production.')->controller(\ME\MerchandisingSfl\Http\Controllers\Production\OperatorProductionController::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('entry', 'entry')->name('entry');
+                Route::post('entry', 'store')->name('store');
+                Route::get('employees', 'employees')->name('employees');
+                Route::post('settings', 'settings')->name('settings');
+            });
+
             // Sewing, line by line: board (Daily Production), line input, hourly output.
             // Registered before {stage} so production/sewing opens the board.
             Route::prefix('sewing')->name('sewing.')->group(function () {

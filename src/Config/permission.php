@@ -85,6 +85,9 @@ return [
         'msfl_daily_production_mail' => ['label' => 'Daily Production Report Mail', 'permissions' => ['receive' => 'Receive Mail', 'all' => 'All']],
         'msfl_sewing_hourly_mail' => ['label' => 'Sewing Hourly Report Mail', 'permissions' => ['receive' => 'Receive Mail', 'all' => 'All']],
         'msfl_prod_entry' => ['label' => 'Stage Entries (Embroidery … Packing, QC, Rework, Buyer QC)', 'permissions' => ['list' => 'List', 'add' => 'Create', 'edit' => 'Edit', 'delete' => 'Delete', 'all' => 'All']],
+        // Pieces per operator per day: List = report / card, Create = entry, Edit / Delete = change / clear a saved day,
+        // Full Screen = the slideshow of operator cards (TV), Settings = slideshow + zone settings.
+        'msfl_operator_production' => ['label' => 'Operator Production', 'permissions' => ['list' => 'List', 'add' => 'Create (Entry)', 'edit' => 'Edit', 'delete' => 'Delete', 'fullscreen' => 'Full Screen', 'settings' => 'Settings', 'all' => 'All']],
         // 'approve' = record the buyer's approval (freezes the figures) / re-open.
         'msfl_final_packing_list' => ['label' => 'Final Packing List', 'permissions' => $crud + ['approve' => 'Buyer Approved / Re-open']],
     ],

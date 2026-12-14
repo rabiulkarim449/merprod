@@ -1,0 +1,404 @@
+<?php
+
+namespace ME\MerchandisingSfl\Services;
+
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use ME\MerchandisingSfl\Models\Line;
+use ME\MerchandisingSfl\Models\Production\OperatorOutput;
+use ME\MerchandisingSfl\Models\ReportInput;
+
+/**
+ * Operator Production — piece count per operator (HR employee) per day.
+ *
+ * - Target and position are typed by IE once and carried to the next days until changed:
+ *   a day without its own row shows the operator's latest earlier row.
+ * - Output is a day total, or hour by hour (then the total is their sum).
+ * - Achievement % = output ÷ target × 100; the zone (Green / Yellow / Red) follows the settings.
+ * - The full-screen slideshow shows one card per operator for the settings' day (yesterday by default).
+ */
+class OperatorProduction
+{
+    public const REPORT = 'operator_production';
+
+    public const SETTINGS_ROW = '_settings';
+
+    public const DEFAULTS = [
+        'top_n' => 10,          // how many cards in the slideshow
+        'order' => 'best',      // best = highest % first · worst = lowest first
+        'seconds' => 8,         // each card stays this long
+        'day' => 'yesterday',   // yesterday (last day with entries before today) · today
+        'green' => 90,          // % from which an operator is in the Green zone
+        'yellow' => 75,         // % from which Yellow (below = Red)
+        'line_id' => '',        // slideshow: one line only ('' = all)
+        'zone' => '',           // slideshow: one zone only ('' = all)
+    ];
+
+    public const ZONES = ['green' => 'Green Zone', 'yellow' => 'Yellow Zone', 'red' => 'Red Zone'];
+
+    public function settings(): array
+    {
+        $saved = ReportInput::forRows(self::REPORT, [self::SETTINGS_ROW])[self::SETTINGS_ROW] ?? [];
+
+        $s = array_merge(self::DEFAULTS, array_intersect_key($saved, self::DEFAULTS));
+        foreach (['top_n', 'seconds', 'green', 'yellow'] as $k) {
+            $s[$k] = (int) $s[$k];
+        }
+
+        return $s;
+    }
+
+    /** Validated settings (from the Settings form) → saved. */
+    public function saveSettings(array $in): void
+    {
+        $clean = [
+            'top_n' => max(1, min(200, (int) ($in['top_n'] ?? self::DEFAULTS['top_n']))),
+            'order' => ($in['order'] ?? '') === 'worst' ? 'worst' : 'best',
+            'seconds' => max(3, min(120, (int) ($in['seconds'] ?? self::DEFAULTS['seconds']))),
+            'day' => ($in['day'] ?? '') === 'today' ? 'today' : 'yesterday',
+            'green' => max(1, min(500, (int) ($in['green'] ?? self::DEFAULTS['green']))),
+            'yellow' => max(0, min(500, (int) ($in['yellow'] ?? self::DEFAULTS['yellow']))),
+            'line_id' => (string) (int) ($in['line_id'] ?? 0) ?: '',
+            'zone' => isset(self::ZONES[$in['zone'] ?? '']) ? $in['zone'] : '',
+        ];
+        $clean['yellow'] = min($clean['yellow'], $clean['green']);
+        foreach ($clean as $field => $value) {
+            ReportInput::put(self::REPORT, self::SETTINGS_ROW, $field, (string) $value === '' ? null : (string) $value);
+        }
+    }
+
+    public static function pct(?int $target, int $output): ?float
+    {
+        return $target ? round($output / $target * 100, 1) : null;
+    }
+
+    public static function zone(?float $pct, array $settings): ?string
+    {
+        if ($pct === null) {
+            return null;
+        }
+
+        return $pct >= $settings['green'] ? 'green' : ($pct >= $settings['yellow'] ? 'yellow' : 'red');
+    }
+
+    /** Working hours of the entry grid (the sewing hours without the break). */
+    public static function hours(): array
+    {
+        $break = ProductionFlow::breakHour();
+
+        return array_filter(ProductionFlow::hourSlots(), fn ($h) => $h !== $break, ARRAY_FILTER_USE_KEY);
+    }
+
+    // ---------------------------------------------------------------- entry
+
+    /**
+     * Entry grid of one line on one day: the line's operators (HR Floor / Line), anyone already entered
+     * on this line (that day, or last time), plus $extraIds added by hand. Each row: the day's saved
+     * figures, or the latest earlier target / position (carried forward).
+     */
+    public function entryRows(Carbon $date, Line $line, array $extraIds = []): Collection
+    {
+        $ids = collect();
+        if ($line->hr_floor_line_id) {
+            $ids = $ids->merge(DB::table('hr_employees')->where('floor_line_id', $line->hr_floor_line_id)->where('status', 1)->pluck('id'));
+        }
+        $ids = $ids->merge(OperatorOutput::query()->where('line_id', $line->id)->whereDate('entry_date', $date)->pluck('employee_id'));
+        // Last time they were entered, it was on this line (added by hand once → stays on the list).
+        $lastLine = OperatorOutput::query()->whereDate('entry_date', '<=', $date)->whereDate('entry_date', '>=', $date->copy()->subDays(60))
+            ->selectRaw('employee_id, MAX(entry_date) d')->groupBy('employee_id')->get();
+        if ($lastLine->isNotEmpty()) {
+            $ids = $ids->merge(OperatorOutput::query()->where('line_id', $line->id)
+                ->where(function ($q) use ($lastLine) {
+                    foreach ($lastLine as $r) {
+                        $q->orWhere(fn ($w) => $w->where('employee_id', $r->employee_id)->whereDate('entry_date', $r->d));
+                    }
+                })->pluck('employee_id'));
+        }
+        $ids = $ids->merge(array_map('intval', $extraIds))->filter()->unique()->values();
+        if ($ids->isEmpty()) {
+            return collect();
+        }
+
+        $employees = $this->employees($ids->all());
+        $today = OperatorOutput::query()->whereDate('entry_date', $date)->whereIn('employee_id', $ids)->get()->keyBy('employee_id');
+        $carry = $this->carried($date, $ids->all());
+
+        return $employees->map(function ($e) use ($today, $carry, $line) {
+            $row = $today->get($e['id']);
+            $prev = $carry[$e['id']] ?? null;
+
+            return $e + [
+                'saved' => (bool) $row,
+                'other_line' => $row && $row->line_id && (int) $row->line_id !== (int) $line->id ? ($row->line?->code ?: $row->line?->name) : null,
+                'position' => $row?->position ?? $prev['position'] ?? null,
+                'target' => $row?->target ?? $prev['target'] ?? null,
+                'output' => $row?->output,
+                'hourly' => $row?->hourly ?? [],
+                'remarks' => $row?->remarks,
+                'carried' => ! $row && $prev,
+            ];
+        })->sortBy([['saved', 'desc'], ['code_sort', 'asc']])->values();
+    }
+
+    /** employee_id => [position, target] of the latest row before $date (target / position carried forward). */
+    public function carried(Carbon $date, array $employeeIds): array
+    {
+        if (! $employeeIds) {
+            return [];
+        }
+        $out = [];
+        foreach (array_chunk($employeeIds, 500) as $chunk) {
+            $latest = OperatorOutput::query()->whereIn('employee_id', $chunk)->whereDate('entry_date', '<', $date)
+                ->selectRaw('employee_id, MAX(entry_date) d')->groupBy('employee_id')->pluck('d', 'employee_id');
+            if ($latest->isEmpty()) {
+                continue;
+            }
+            OperatorOutput::query()->where(function ($q) use ($latest) {
+                foreach ($latest as $emp => $d) {
+                    $q->orWhere(fn ($w) => $w->where('employee_id', $emp)->whereDate('entry_date', $d));
+                }
+            })->get(['employee_id', 'position', 'target'])->each(function ($r) use (&$out) {
+                $out[$r->employee_id] = ['position' => $r->position, 'target' => $r->target];
+            });
+        }
+
+        return $out;
+    }
+
+    /**
+     * Save the entry grid of one line / day. $rows = employee_id => [position, target, output, hourly[h], remarks].
+     * A row without any output is skipped (a saved one is removed). Returns [added, changed, removed, errors].
+     */
+    public function save(Carbon $date, Line $line, array $rows, bool $canEdit, bool $canDelete): array
+    {
+        $hours = array_keys(self::hours());
+        $ids = array_map('intval', array_keys($rows));
+        $valid = DB::table('hr_employees')->whereIn('id', $ids ?: [0])->pluck('id')->map(fn ($id) => (int) $id)->flip();
+        $existing = OperatorOutput::query()->whereDate('entry_date', $date)->whereIn('employee_id', $ids ?: [0])->get()->keyBy('employee_id');
+        $codes = DB::table('hr_employees')->whereIn('id', $ids ?: [0])->pluck('employee_id', 'id');
+        $added = $changed = $removed = 0;
+        $errors = [];
+        $plan = [];
+
+        foreach ($rows as $empId => $in) {
+            $empId = (int) $empId;
+            if (! $valid->has($empId) || ! is_array($in)) {
+                continue;
+            }
+            $label = 'ID ' . ($codes[$empId] ?? $empId) . ': ';
+            $hourly = [];
+            foreach ((array) ($in['hourly'] ?? []) as $h => $v) {
+                if (in_array((int) $h, $hours, true) && trim((string) $v) !== '') {
+                    if (! ctype_digit(trim((string) $v))) {
+                        $errors[] = $label . 'hourly pieces must be whole numbers.';
+                        continue 2;
+                    }
+                    $hourly[(int) $h] = (int) $v;
+                }
+            }
+            $outRaw = trim((string) ($in['output'] ?? ''));
+            $tgtRaw = trim((string) ($in['target'] ?? ''));
+            foreach (['output' => $outRaw, 'target' => $tgtRaw] as $f => $v) {
+                if ($v !== '' && ! ctype_digit($v)) {
+                    $errors[] = $label . "{$f} must be a whole number.";
+                    continue 2;
+                }
+            }
+            $output = $hourly ? array_sum($hourly) : ($outRaw === '' ? null : (int) $outRaw);
+            $row = $existing->get($empId);
+
+            if ($output === null) {
+                if ($row) {
+                    if (! $canDelete) {
+                        $errors[] = $label . 'clearing a saved output needs the Delete permission.';
+                        continue;
+                    }
+                    $plan[] = ['delete', $row];
+                }
+                continue;
+            }
+
+            $data = [
+                'line_id' => $line->id,
+                'position' => mb_substr(trim((string) ($in['position'] ?? '')), 0, 150) ?: null,
+                'target' => $tgtRaw === '' ? null : min((int) $tgtRaw, 4294967295),
+                'output' => $output,
+                'hourly' => $hourly ?: null,
+                'remarks' => mb_substr(trim((string) ($in['remarks'] ?? '')), 0, 255) ?: null,
+            ];
+            if ($row) {
+                $before = ['line_id' => (int) $row->line_id, 'position' => $row->position, 'target' => $row->target, 'output' => (int) $row->output, 'hourly' => $row->hourly ?: null, 'remarks' => $row->remarks];
+                if ($before == $data) {
+                    continue;
+                }
+                if (! $canEdit) {
+                    $errors[] = $label . 'changing a saved row needs the Edit permission.';
+                    continue;
+                }
+                $plan[] = ['update', $row, $data];
+            } else {
+                $plan[] = ['create', $empId, $data];
+            }
+        }
+
+        if ($errors) {
+            return [0, 0, 0, $errors];
+        }
+
+        DB::transaction(function () use ($plan, $date, &$added, &$changed, &$removed) {
+            foreach ($plan as $step) {
+                if ($step[0] === 'delete') {
+                    $step[1]->delete();
+                    $removed++;
+                } elseif ($step[0] === 'update') {
+                    $step[1]->update($step[2] + ['updated_by' => auth()->id()]);
+                    $changed++;
+                } else {
+                    OperatorOutput::create($step[2] + ['entry_date' => $date->toDateString(), 'employee_id' => $step[1], 'created_by' => auth()->id()]);
+                    $added++;
+                }
+            }
+        });
+
+        return [$added, $changed, $removed, []];
+    }
+
+    // ---------------------------------------------------------------- report
+
+    /**
+     * One row per operator over $from … $to: target and output added up over the days entered,
+     * achievement % and zone. Latest position / line of the range.
+     */
+    public function report(Carbon $from, Carbon $to, ?int $lineId = null, ?string $zone = null, ?array $settings = null): Collection
+    {
+        $settings ??= $this->settings();
+        $rows = OperatorOutput::query()->with('line.floorLine')
+            ->whereDate('entry_date', '>=', $from)->whereDate('entry_date', '<=', $to)
+            ->when($lineId, fn ($q) => $q->where('line_id', $lineId))
+            ->orderBy('entry_date')->get()->groupBy('employee_id');
+        if ($rows->isEmpty()) {
+            return collect();
+        }
+        $employees = $this->employees($rows->keys()->all())->keyBy('id');
+
+        return $rows->map(function (Collection $days, $empId) use ($employees, $settings) {
+            $last = $days->last();
+            $target = $days->whereNotNull('target')->sum('target');
+            $withTarget = $days->whereNotNull('target');
+            $outputOnTarget = (int) $withTarget->sum('output');
+            $output = (int) $days->sum('output');
+            $pct = $target ? self::pct((int) $target, $outputOnTarget) : null;
+            $e = $employees->get($empId) ?? ['id' => (int) $empId, 'code' => '#' . $empId, 'code_sort' => '', 'name' => '—', 'designation' => null, 'photo' => null, 'floor_line' => null];
+
+            return $e + [
+                'line' => $last->line?->code ?: $last->line?->name,
+                'line_id' => $last->line_id,
+                'position' => $last->position ?: $e['designation'],
+                'days' => $days->count(),
+                'target' => $target ?: null,
+                'output' => $output,
+                'pct' => $pct,
+                'zone' => self::zone($pct, $settings),
+                'hourly' => $days->count() === 1 ? ($last->hourly ?: []) : [],
+            ];
+        })->filter(fn ($r) => ! $zone || $r['zone'] === $zone)
+            ->sortBy([['line', 'asc'], ['code_sort', 'asc']])->values();
+    }
+
+    /** The day the slideshow shows: today, or the last day with entries before today. */
+    public function slideDay(array $settings): ?Carbon
+    {
+        if ($settings['day'] === 'today') {
+            return today();
+        }
+        $d = OperatorOutput::query()->whereDate('entry_date', '<', today())->max('entry_date');
+
+        return $d ? Carbon::parse($d)->startOfDay() : null;
+    }
+
+    /** Slideshow cards: the settings' day, line and zone, best (or worst) first, top N; operators with a target only. */
+    public function slides(array $settings): array
+    {
+        $day = $this->slideDay($settings);
+        if (! $day) {
+            return [null, collect()];
+        }
+        $rows = $this->report($day, $day, (int) $settings['line_id'] ?: null, $settings['zone'] ?: null, $settings)
+            ->filter(fn ($r) => $r['pct'] !== null);
+        $rows = $settings['order'] === 'worst'
+            ? $rows->sortBy([['pct', 'asc'], ['output', 'asc']])
+            : $rows->sortBy([['pct', 'desc'], ['output', 'desc']]);
+
+        return [$day, $rows->take($settings['top_n'])->values()];
+    }
+
+    // ---------------------------------------------------------------- employees
+
+    /** HR employees as plain arrays: id, code (card ID), name, designation, photo URL (null = none). */
+    public function employees(array $ids): Collection
+    {
+        if (! $ids) {
+            return collect();
+        }
+        $rows = collect();
+        foreach (array_chunk(array_values(array_unique($ids)), 500) as $chunk) {
+            $rows = $rows->merge(DB::table('hr_employees as e')
+                ->leftJoin('hr_designations as d', 'd.id', '=', 'e.designation_id')
+                ->whereIn('e.id', $chunk)
+                ->get(['e.id', 'e.employee_id', 'e.name', 'e.floor_line_id', 'd.name as designation']));
+        }
+        $photos = $this->photos($rows->pluck('id')->all());
+
+        return $rows->map(fn ($e) => [
+            'id' => (int) $e->id,
+            'code' => (string) $e->employee_id,
+            'code_sort' => str_pad((string) $e->employee_id, 20, '0', STR_PAD_LEFT),
+            'name' => (string) $e->name,
+            'designation' => $e->designation,
+            'floor_line' => $e->floor_line_id,
+            'photo' => $photos[$e->id] ?? null,
+        ])->values();
+    }
+
+    /** employee id => photo URL (HR profile picture). */
+    private function photos(array $ids): array
+    {
+        $fileClass = \App\Models\File::class;
+        if (! class_exists($fileClass) || ! $ids) {
+            return [];
+        }
+        $out = [];
+        try {
+            foreach (array_chunk($ids, 500) as $chunk) {
+                $fileClass::query()->where('fileable_type', 'ME\\Hr\\Models\\HrEmployee')->where('use_case', 'profile')
+                    ->whereIn('fileable_id', $chunk)->get()
+                    ->each(function ($f) use (&$out) {
+                        $url = $f->file_url_md ?: $f->file_url;
+                        if ($url) {
+                            $out[$f->fileable_id] = str_starts_with($url, 'http') || str_starts_with($url, '/') ? $url : asset($url);
+                        }
+                    });
+            }
+        } catch (\Throwable) {
+            return $out;
+        }
+
+        return $out;
+    }
+
+    /** Employee search for the "Add operator" box: by card ID or name. */
+    public function search(string $q, int $limit = 20): array
+    {
+        $q = trim($q);
+        if ($q === '') {
+            return [];
+        }
+
+        return DB::table('hr_employees')->where('status', 1)
+            ->where(fn ($w) => $w->where('employee_id', 'like', $q . '%')->orWhere('name', 'like', '%' . $q . '%'))
+            ->orderByRaw('employee_id = ? desc', [$q])->orderBy('employee_id')->limit($limit)
+            ->get(['id', 'employee_id', 'name'])
+            ->map(fn ($e) => ['id' => $e->id, 'text' => $e->employee_id . ' — ' . $e->name])->all();
+    }
+}

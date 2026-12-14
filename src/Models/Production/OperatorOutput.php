@@ -1,0 +1,25 @@
+<?php
+
+namespace ME\MerchandisingSfl\Models\Production;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use ME\MerchandisingSfl\Models\Line;
+
+/**
+ * Operator Production: one operator's (HR employee's) day: position (operation), target and output
+ * (a day total, or hour by hour in `hourly` — then output is their sum). See Services\OperatorProduction.
+ */
+class OperatorOutput extends Model
+{
+    protected $table = 'msfl_prod_operator_outputs';
+
+    protected $fillable = ['entry_date', 'employee_id', 'line_id', 'position', 'target', 'output', 'hourly', 'remarks', 'created_by', 'updated_by'];
+
+    protected $casts = ['entry_date' => 'date', 'hourly' => 'array', 'target' => 'integer', 'output' => 'integer'];
+
+    public function line(): BelongsTo
+    {
+        return $this->belongsTo(Line::class)->withTrashed();
+    }
+}

@@ -695,6 +695,18 @@ class PageHelp
                 'before' => 'Sewing board (Hourly Output)',
                 'after' => '—',
             ],
+            'production.operator-production' => [
+                'title' => 'Operator Production',
+                'what' => 'প্রতিদিন কোন operator কত pcs করল তার হিসাব। Operator-রা খাতায় হাতে লেখে, একজন এখানে তোলে — দিনের মোট, বা <strong>Hourly entry</strong> চালু করে ঘণ্টায় ঘণ্টায়। <strong>Target</strong> আর <strong>Position</strong> IE একবার লিখলেই পরের দিনগুলোতে আপনা থেকে আসে, বদলালে সেদিন থেকে নতুনটা চলে। Achievement % = Output ÷ Target × 100, তা থেকে Green / Yellow / Red zone।',
+                'steps' => [
+                    '<strong>Entry</strong>: তারিখ আর Line বেছে Load — HR-এ যাদের Floor / Line এই line, তারা আসে; অন্য কাউকে <strong>Add operator</strong> দিয়ে ID লিখে যোগ করুন। Output (বা ঘণ্টা) লিখে <strong>Save</strong>।',
+                    'Report: একদিন বা <strong>From – To</strong> দিয়ে Filter — প্রতি operator-এর মোট Target, Output, %, Zone। কোনো সারিতে click করলে operator-এর card দেখায়।',
+                    '<strong>Full Screen</strong>: TV-তে operator-দের card একটা একটা করে ডান থেকে বামে আসে। কতজন (top), কোন ক্রমে, কত সেকেন্ড, কোন দিন (গতকাল / আজ), কোন line / zone, আর zone-এর % — সব <strong>Settings</strong>-এ।',
+                ],
+                'example' => 'ID 4146 Hira, Front Rise Hook & Eye Close: Target 800, Output 510 → 64% → Red Zone (Yellow 75%-এর নিচে)।',
+                'before' => 'HR → Employee (Floor / Line, ছবি)',
+                'after' => '—',
+            ],
             'production.entries.sewing' => $stage('Sewing', 'Line-এ সেলাই — দিনে কোন line কত pcs নিল, কত pass, rework, reject। Reject কোন part-এ আর কোন মেশিনে হয়েছে তাও দেওয়া যায় (মেশিন optional)।', 'Cutting / Embroidery', 'Washing (থাকলে) / Finishing', 'ধরুন Line 2-এ আজ 200 input, 180 pass, 12 rework (open seam), 3 reject (needle hole — front part, একটা SNLS মেশিনে)।'),
             'production.entries.washing' => $stage('Washing', 'Garment wash — শুধু সেই PO-তে যেখানে "needs washing" টিক দেওয়া। পাঠানো ("Send to Washing") আর ফেরত ("Receive from Washing") আলাদা entry, আলাদা তারিখে।', 'Sewing', 'Finishing', 'Ladies Denim Jacket (Stone Wash): 480 input, 478 pass, 2 reject (shade)।'),
             'production.entries.finishing' => $stage('Finishing', 'Thread cutting, ironing, button, tag লাগানো ইত্যাদি। <strong>Receive in Finishing</strong> (কত pcs এলো) আর <strong>Finishing Output</strong> (কত শেষ হলো) আলাদা entry, আলাদা দিনে। Style · Color বাছলেই Sewing-এর মতো সব size-এর table আসে — কত নেওয়া যায় দেখায়, <strong>Fill all</strong> চাপলে বাকি সবটা বসে যায়।', 'Sewing / Washing', 'Buyer QC', 'ধরুন 950 pcs input, 950 pass।'),
