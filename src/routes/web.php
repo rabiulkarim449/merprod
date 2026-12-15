@@ -99,6 +99,7 @@ Route::middleware($route['middleware'] ?? ['web', 'auth'])
         Route::get('sample-qa-forms/{sample}/print', [SampleQaFormController::class, 'print'])->name('samples.qa-form.print');
 
         // Planning — setup (machine types, operations, holidays are in MasterRegistry)
+        Route::get('lines/employees', [LineController::class, 'employees'])->name('lines.employees');
         Route::resource('lines', LineController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::resource('tna-templates', TnaTemplateController::class)->only(['index', 'store', 'edit', 'update', 'destroy']);
 
@@ -194,6 +195,12 @@ Route::middleware($route['middleware'] ?? ['web', 'auth'])
             Route::get('sewing/hourly-board', [\ME\MerchandisingSfl\Http\Controllers\Production\HourlyDashboardController::class, 'index'])->name('hourly-board.index')->middleware(HideBuyers::class);
             Route::post('sewing/hourly-board', [\ME\MerchandisingSfl\Http\Controllers\Production\HourlyDashboardController::class, 'save'])->name('hourly-board.save');
             Route::get('sewing/hourly-board/print', [\ME\MerchandisingSfl\Http\Controllers\Production\HourlyDashboardController::class, 'print'])->name('hourly-board.print')->middleware(HideBuyers::class);
+
+            // Daily Line Wise Performance: one row per line for the floor monitor (Remarks typed, limits in Settings).
+            Route::get('sewing/line-performance', [\ME\MerchandisingSfl\Http\Controllers\Production\LinePerformanceController::class, 'index'])->name('line-performance.index');
+            Route::post('sewing/line-performance', [\ME\MerchandisingSfl\Http\Controllers\Production\LinePerformanceController::class, 'save'])->name('line-performance.save');
+            Route::get('sewing/line-performance/print', [\ME\MerchandisingSfl\Http\Controllers\Production\LinePerformanceController::class, 'print'])->name('line-performance.print');
+            Route::post('sewing/line-performance/settings', [\ME\MerchandisingSfl\Http\Controllers\Production\LinePerformanceController::class, 'settings'])->name('line-performance.settings');
 
             // Operator Production: pieces per operator per day, report, card and full-screen slideshow.
             Route::prefix('operator-production')->name('operator-production.')->controller(\ME\MerchandisingSfl\Http\Controllers\Production\OperatorProductionController::class)->group(function () {

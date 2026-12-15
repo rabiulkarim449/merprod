@@ -85,6 +85,8 @@ return [
         'msfl_daily_production_mail' => ['label' => 'Daily Production Report Mail', 'permissions' => ['receive' => 'Receive Mail', 'all' => 'All']],
         'msfl_sewing_hourly_mail' => ['label' => 'Sewing Hourly Report Mail', 'permissions' => ['receive' => 'Receive Mail', 'all' => 'All']],
         'msfl_prod_entry' => ['label' => 'Stage Entries (Embroidery … Packing, QC, Rework, Buyer QC)', 'permissions' => ['list' => 'List', 'add' => 'Create', 'edit' => 'Edit', 'delete' => 'Delete', 'all' => 'All']],
+        // Daily Line Wise Performance: List = the report / full screen / print, Remarks = type remarks, Settings = Performance / Zone limits.
+        'msfl_line_performance' => ['label' => 'Daily Line Wise Performance', 'permissions' => ['list' => 'List', 'edit' => 'Remarks', 'settings' => 'Settings', 'all' => 'All']],
         // Pieces per operator per day: List = report / card, Create = the Entry page, Edit / Delete = change / clear a saved day,
         // Full Screen = the slideshow of operator cards (TV), Settings = slideshow + zone settings.
         'msfl_operator_production' => ['label' => 'Operator Production', 'permissions' => ['list' => 'List', 'add' => 'Create', 'edit' => 'Edit', 'delete' => 'Delete', 'fullscreen' => 'Full Screen', 'settings' => 'Settings', 'all' => 'All']],

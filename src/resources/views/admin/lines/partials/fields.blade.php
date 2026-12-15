@@ -1,4 +1,4 @@
-{{-- props: line (nullable), machineTypes, fromInventory (bool), floorLines, usedFloorLineIds --}}
+{{-- props: line (nullable), machineTypes, fromInventory (bool), floorLines, usedFloorLineIds, people (LinePeople::for) --}}
 @php
     $key = $line->id ?? 'new';
     $qty = $line ? $line->machineCounts() : collect();
@@ -31,8 +31,26 @@
 {{-- Shown on Production → Hourly Sewing Dashboard (Line Chief / Supervisor in the line's info, Recovery Action / Owner-due under its hour table). --}}
 <h6>Hourly Sewing Dashboard</h6>
 <div class="row">
-    @include('merchandising-sfl::admin.partials.input', ['name' => 'line_chief', 'label' => 'Line Chief', 'col' => 6, 'value' => $line->line_chief ?? null, 'attrs' => 'maxlength="100"'])
-    @include('merchandising-sfl::admin.partials.input', ['name' => 'supervisor', 'label' => 'Supervisor', 'col' => 6, 'value' => $line->supervisor ?? null, 'attrs' => 'maxlength="100"'])
+    {{-- Picked from HR employees (search by card ID / name): name + photo come from HR. A line not linked yet keeps the name typed before until someone is picked. --}}
+    @foreach(['line_chief' => 'Line Chief', 'supervisor' => 'Supervisor'] as $role => $roleLabel)
+        @php
+            $person = $line ? ($people[$line->id][$role] ?? null) : null;
+            $pickedId = old('_modal') === 'lineModal' . $key ? old($role . '_employee_id') : ($person['id'] ?? null);
+            $pickedText = $person && $person['id'] && $person['id'] == $pickedId ? $person['code'] . ' — ' . $person['name'] . ($person['designation'] ? ' (' . $person['designation'] . ')' : '') : ($pickedId ? '#' . $pickedId : null);
+            $typed = $person && ! $person['id'] ? $person['name'] : null;
+        @endphp
+        <div class="col-md-6 mb-3">
+            <label class="form-label">{{ $roleLabel }} <small class="text-muted">(HR employee)</small></label>
+            <select name="{{ $role }}_employee_id" class="form-control form-control-sm msfl-line-emp" data-placeholder="Search ID / name…">
+                <option value=""></option>
+                @if($pickedId)<option value="{{ $pickedId }}" selected>{{ $pickedText }}</option>@endif
+            </select>
+            @if($typed)
+                <input type="hidden" name="{{ $role }}" value="{{ $typed }}">
+                <span class="form-text text-warning small">Typed before: <strong>{{ $typed }}</strong> — not linked to HR yet, pick the employee.</span>
+            @endif
+        </div>
+    @endforeach
     @include('merchandising-sfl::admin.partials.input', ['name' => 'recovery_action', 'label' => 'Recovery Action', 'col' => 8, 'value' => $line->recovery_action ?? null, 'attrs' => 'maxlength="255"'])
     @include('merchandising-sfl::admin.partials.input', ['name' => 'owner_due', 'label' => 'Owner / Due', 'col' => 4, 'value' => $line->owner_due ?? null, 'attrs' => 'maxlength="100" placeholder="e.g. Mechanic / 10am"'])
 </div>

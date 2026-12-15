@@ -15,7 +15,7 @@ use ME\MerchandisingSfl\Models\Style;
  *   Line, Buyer, Style, Color, Order QTY (the PO line = style · color qty), Product (style's
  *   product type), PO, Operators, Input date; per hour Target (pcs) = the day's plan target ÷
  *   working hours (the report's Hourly Target) and Good output (pcs) = that hour's output.
- * From Line Setup (Planning → Setup → Lines): Line Chief, Supervisor and the line's standing
+ * From Line Setup (Planning → Setup → Lines): Line Chief, Supervisor (HR employee name, LinePeople) and the line's standing
  *   Recovery Action / Owner-due (shown first under the hour table).
  * Typed by hand on the dashboard (msfl_report_inputs, report self::REPORT):
  *   Lost time (min), Efficiency %, Recovery action, Owner / due (per date + line + PO + hour).
@@ -41,6 +41,9 @@ class HourlySewingDashboard
         'recovery' => ['Recovery action', 'text'],
         'owner_due' => ['Owner / due', 'text'],
     ];
+
+    /** line id => Line Chief / Supervisor (LinePeople::for) of the lines being built. */
+    private array $people = [];
 
     public function __construct(private readonly SewingBoard $board)
     {
@@ -98,6 +101,7 @@ class HourlySewingDashboard
             }
         }
         $stored = ReportInput::forRows(self::REPORT, $keys);
+        $this->people = LinePeople::for($rows->pluck('line')->unique('id'));
         $blocks = $rows->map(fn ($r) => $this->block($day, $r, $slots, $stored, $products))->all();
 
         return ['date' => $date, 'slots' => $slots, 'blocks' => $blocks];
@@ -189,8 +193,9 @@ class HourlySewingDashboard
             'input_date' => $idle ? null : $r['input_start'],
             'hourly_target' => $hourlyTarget,
             // Line Setup
-            'line_chief' => $line->line_chief,
-            'supervisor' => $line->supervisor,
+            'line_chief' => $this->people[$line->id]['line_chief']['name'] ?? $line->line_chief,
+            'supervisor' => $this->people[$line->id]['supervisor']['name'] ?? $line->supervisor,
+            'people' => $this->people[$line->id] ?? [],
             'line_recovery' => $line->recovery_action,
             'line_owner_due' => $line->owner_due,
         ] + $fig;
@@ -308,6 +313,7 @@ class HourlySewingDashboard
                 'hourly_target' => null,
                 'line_chief' => $first['line_chief'],
                 'supervisor' => $first['supervisor'],
+                'people' => $first['people'] ?? [],
                 'line_recovery' => $first['line_recovery'],
                 'line_owner_due' => $first['line_owner_due'],
                 'po_count' => $running->count(),

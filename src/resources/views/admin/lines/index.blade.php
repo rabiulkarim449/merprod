@@ -69,7 +69,12 @@
                                     @endforelse
                                     @if($counts->isNotEmpty())<small class="text-muted">= {{ $counts->sum() }}</small>@endif
                                 </td>
-                                <td>{{ $line->line_chief ?: '-' }}<br><small class="text-muted">{{ $line->supervisor ?: '-' }}</small></td>
+                                <td>
+                                    @foreach(['line_chief', 'supervisor'] as $role)
+                                        @php $p = $people[$line->id][$role] ?? null; @endphp
+                                        <div class="{{ $loop->last ? 'small text-muted' : '' }}">{{ $p['name'] ?? '-' }}@if($p['code'] ?? null) <small class="text-muted">({{ $p['code'] }})</small>@elseif($p['name'] ?? null) <small class="text-warning" title="Typed name — not linked to an HR employee yet">⚠</small>@endif</div>
+                                    @endforeach
+                                </td>
                                 <td>{{ $line->recovery_action ?: '-' }}@if($line->owner_due)<br><small class="text-muted">{{ $line->owner_due }}</small>@endif</td>
                                 <td><span class="badge badge-{{ $line->is_active ? 'success' : 'secondary' }}">{{ $line->is_active ? 'Active' : 'Inactive' }}</span></td>
                                 <td class="text-right">
@@ -115,7 +120,7 @@
                         @if($errors->any() && old('_modal') === 'lineModal' . ($modalLine->id ?? 'new'))
                             <div class="alert alert-danger py-2 small mb-3">@foreach($errors->all() as $err)<div>{{ $err }}</div>@endforeach</div>
                         @endif
-                        @include('merchandising-sfl::admin.lines.partials.fields', ['line' => $modalLine])
+                        @include('merchandising-sfl::admin.lines.partials.fields', ['line' => $modalLine, 'people' => $people])
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-sm ui-act ui-act-cancel" data-dismiss="modal" title="Cancel"><i class="fa-solid fa-ban"></i> Cancel</button>
@@ -140,6 +145,24 @@
     @endif
     // Floor / Line is a select2 (hidden select): the browser can't point at it when it's empty, so Save seemed to do nothing.
     document.querySelectorAll('[id^="lineModal"] [name="hr_floor_line_id"]').forEach(sel => sel.addEventListener('invalid', () => alert('Select the Floor / Line first.')));
+    // Line Chief / Supervisor: HR employee search (card ID / name / mobile).
+    $(function () {
+        $('.msfl-line-emp').each(function () {
+            $(this).select2({
+                width: '100%',
+                allowClear: true,
+                placeholder: $(this).data('placeholder'),
+                dropdownParent: $(this).closest('.modal'),
+                minimumInputLength: 0,
+                ajax: {
+                    url: @json(route('msfl.lines.employees')),
+                    dataType: 'json',
+                    delay: 250,
+                    data: p => ({ q: p.term || '', page: p.page || 1 }),
+                },
+            });
+        });
+    });
 })();
 </script>
 @endpush

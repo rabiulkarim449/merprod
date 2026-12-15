@@ -2,6 +2,7 @@
 
 namespace ME\MerchandisingSfl\Http\Controllers;
 
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -10,6 +11,8 @@ use Illuminate\View\View;
 use ME\MerchandisingSfl\Models\FloorLine;
 use ME\MerchandisingSfl\Models\Line;
 use ME\MerchandisingSfl\Services\InventoryMachines;
+use ME\MerchandisingSfl\Services\LinePeople;
+use ME\MerchandisingSfl\Services\OperatorProduction;
 use ME\MerchandisingSfl\Support\Lookups;
 
 /**
@@ -43,7 +46,23 @@ class LineController extends Controller
         $fromInventory = InventoryMachines::available();
         $unmatchedLines = InventoryMachines::unmatchedLines();
 
-        return view('merchandising-sfl::admin.lines.index', compact('lines', 'machineTypes', 'fromInventory', 'unmatchedLines', 'floorLines', 'usedFloorLineIds'));
+        // Line Chief / Supervisor: the HR employee picked (name + photo from HR) or the name typed before.
+        $people = LinePeople::for($lines->items());
+
+        return view('merchandising-sfl::admin.lines.index', compact('lines', 'machineTypes', 'fromInventory', 'unmatchedLines', 'floorLines', 'usedFloorLineIds', 'people'));
+    }
+
+    /** Line Chief / Supervisor boxes on the line form (select2): HR employees by card ID, name or mobile. */
+    public function employees(Request $request): JsonResponse
+    {
+        abort_unless($request->user()?->can('msfl_line.add') || $request->user()?->can('msfl_line.edit'), 403);
+        $found = app(OperatorProduction::class)->search((string) $request->input('q', ''), null, max(1, $request->integer('page', 1)));
+        $found['results'] = array_map(fn ($e) => [
+            'id' => $e['id'],
+            'text' => $e['code'] . ' — ' . $e['name'] . ($e['designation'] ? ' (' . $e['designation'] . ')' : ''),
+        ], $found['results']);
+
+        return response()->json($found);
     }
 
     public function store(Request $request): RedirectResponse
@@ -105,6 +124,9 @@ class LineController extends Controller
             'working_minutes' => ['required', 'integer', 'min:1', 'max:1440'],
             'efficiency_percent' => ['required', 'numeric', 'min:1', 'max:100'],
             // Shown on Production → Hourly Sewing Dashboard.
+            // Picked from HR employees; a line not linked yet keeps the name typed before (hidden box).
+            'line_chief_employee_id' => ['nullable', 'integer', Rule::exists('hr_employees', 'id')],
+            'supervisor_employee_id' => ['nullable', 'integer', Rule::exists('hr_employees', 'id')],
             'line_chief' => ['nullable', 'string', 'max:100'],
             'supervisor' => ['nullable', 'string', 'max:100'],
             'recovery_action' => ['nullable', 'string', 'max:255'],
@@ -118,6 +140,16 @@ class LineController extends Controller
         unset($data['machines']);
         $data['helpers'] = $data['helpers'] ?? 0;
         $data['is_active'] = $data['is_active'] ?? true;
+        // The HR name is kept in the text column too, so every page that shows it reads the same name.
+        foreach (LinePeople::ROLES as $role) {
+            $id = $data[$role . '_employee_id'] ?? null;
+            $data[$role . '_employee_id'] = $id ?: null;
+            if ($id) {
+                $data[$role] = mb_substr((string) DB::table('hr_employees')->where('id', $id)->value('name'), 0, 100);
+            } else {
+                $data[$role] = filled($data[$role] ?? null) ? trim($data[$role]) : null;
+            }
+        }
 
         return ['line' => $data, 'machines' => $machines];
     }
