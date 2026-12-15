@@ -209,6 +209,8 @@ Route::middleware($route['middleware'] ?? ['web', 'auth'])
                 Route::get('entry', 'entry')->name('entry');
                 Route::post('entry', 'store')->name('store');
                 Route::get('employees', 'employees')->name('employees');
+                Route::post('new-operator', 'newOperator')->name('new-operator');
+                Route::post('link-operator', 'linkOperator')->name('link-operator');
                 Route::post('settings', 'settings')->name('settings');
                 Route::get('processes', 'processes')->name('processes');
                 Route::post('processes', 'processStore')->name('processes.store');

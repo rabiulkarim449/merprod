@@ -36,6 +36,10 @@
         .op-entry input[readonly] { background: #eef2f6; }
         .op-entry .op-x { padding: 0 7px; line-height: 22px; font-size: 13px; }
         .op-entry tr.op-off td { background: #fdecec; color: #94a3b8; }
+        .op-entry .op-mini { padding: 0 6px; line-height: 18px; font-size: 11px; margin-left: 4px; }
+        .op-entry .op-new { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; border-radius: 4px; padding: 0 6px; font-weight: 700; }
+        .op-entry .op-was { display: block; font-size: 11px; color: #b45309; }
+        .op-entry .op-pick { min-width: 230px; }
         .op-entry tr.op-off td:not(:last-child) { text-decoration: line-through; }
         .op-entry tr.op-off input, .op-entry tr.op-off select { opacity: .45; }
     </style>
@@ -93,8 +97,13 @@
                                     @endphp
                                     <tr class="{{ $r['saved'] ? 'op-saved' : '' }}" data-row data-id="{{ $r['id'] }}" data-fresh="{{ $r['fresh'] ? 1 : 0 }}" data-find="{{ mb_strtolower($r['code'] . ' ' . $r['name']) }}">
                                         <td>{{ $i + 1 }}</td>
-                                        <td><strong>{{ $r['code'] }}</strong></td>
-                                        <td>{{ $r['name'] }}@if($r['other_line'])<br><small class="text-danger">saved on {{ $r['other_line'] }} — saving moves it here</small>@endif</td>
+                                        <td data-code>@if($r['is_new'])<span class="op-new" title="Not in HR yet">New</span>@else<strong>{{ $r['code'] }}</strong>@endif</td>
+                                        <td data-namecell>
+                                            <span data-nm>{{ $r['name'] }}</span>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary op-mini" data-change title="Change the operator of this row (the new one stays here from this day)">&#8644;</button>
+                                            @if($r['is_new'] && $canEdit)<button type="button" class="btn btn-sm btn-outline-primary op-mini" data-link data-new="{{ $r['id'] }}" data-label="{{ $r['name'] }}" title="Entered in HR now? Pick the employee — all the days move there">Link to HR</button>@endif
+                                            @if($r['other_line'])<br><small class="text-danger">saved on {{ $r['other_line'] }} — saving moves it here</small>@endif
+                                        </td>
                                         @if($all)
                                             @php $lineSel = (string) ($o['line_id'] ?? $r['line_id']); @endphp
                                             <td><select name="{{ $n }}[line_id]" class="form-control form-control-sm" style="min-width:140px;height:28px;padding:2px 4px">
@@ -173,9 +182,29 @@
                         </tr>
                     </template>
                 </form>
+                @if($canEdit)
+                    {{-- Link to HR: a "New" operator now entered in HR. --}}
+                    <div class="modal fade" id="opLinkModal" tabindex="-1">
+                        <div class="modal-dialog">
+                            <form method="POST" action="{{ route('msfl.production.operator-production.link-operator') }}" class="modal-content" id="opLinkForm">
+                                @csrf
+                                <input type="hidden" name="new_id" id="opLinkNew">
+                                <div class="modal-header"><h5 class="modal-title">Link to HR — <span id="opLinkName"></span></h5><button type="button" class="close" data-dismiss="modal">&times;</button></div>
+                                <div class="modal-body">
+                                    <label class="small mb-1">HR employee</label>
+                                    <select name="employee_id" id="opLinkEmp" class="form-control form-control-sm" style="width:100%" required></select>
+                                    <p class="small text-muted mt-2 mb-0">All the days entered for this "New" operator move to the employee picked (from then on the HR ID and photo show). Unsaved changes on this page are lost — Save first.</p>
+                                </div>
+                                <div class="modal-footer"><button type="button" class="btn btn-light btn-sm" data-dismiss="modal">Cancel</button><button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-link"></i> Link</button></div>
+                            </form>
+                        </div>
+                    </div>
+                @endif
                 <p class="small text-muted mt-2 mb-0">
                     Write the pieces from the operators' books: the day's <strong>Production</strong>, or switch on <strong>Hourly entry</strong> and fill the hours (any time, as often as needed; Production = the hours added up). <strong>Alter</strong> = the day's altered pieces (one figure a day); it is shown on its own — Achv. % = Production ÷ Target.
                     New operator: <strong>Add Row</strong>, type the ID, name or contact in the row and pick — their last line, process and target come in; add as many rows as needed and <strong>Save</strong> once. After Save they stay on the list.
+                    Not in HR yet? Type the name and pick <strong>+ New: …</strong> — the ID shows <strong>New</strong>; once entered in HR press <strong>Link to HR</strong> on the row and all their days move to the employee.
+                    Someone else works in the place? <strong>&#8644;</strong> next to the name: pick the operator — Line, Process and Target stay; after <strong>Save</strong> the new one stays in this row from this day until changed again (earlier days are not changed).
                     @if($all) Pick each one's <strong>Line</strong> once; it comes back the next days. @endif
                     <strong>Target</strong> and <strong>Process Name</strong> come from the operator's last entry — change them and the new ones carry on from this day.
                     Without Production, a changed Line / Process / Target is still saved for the next days (not counted as production); clearing a saved Production removes that day's figures{{ $canDelete ? "" : " (needs the Delete permission)" }}.
@@ -261,11 +290,45 @@
             var q = find.value.trim().toLowerCase();
             table.querySelectorAll('tr[data-row]').forEach(function (tr) { tr.style.display = !q || tr.dataset.find.indexOf(q) >= 0 ? '' : 'none'; });
         });
-        // Add Row: a blank row at the end; pick the operator in its ID box (no reload, Save once for all).
+        // Operator search (Add Row, ⇄ Change, Link to HR): HR employees, "New" ones (not in HR yet) and "+ New: …".
         var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
         var tbody = table.tBodies[0], tpl = document.getElementById('opNewRow');
+        var token = @json(csrf_token()), newUrl = @json(route('msfl.production.operator-production.new-operator'));
         function renumber() { var n = 0; tbody.querySelectorAll('tr[data-row]').forEach(function (tr) { var c = tr.querySelector('td'); if (c) c.textContent = ++n; }); }
-        function taken(id) { return !!tbody.querySelector('tr[data-row][data-id="' + id + '"]'); }
+        function taken(id, tr) { var on = tbody.querySelector('tr[data-row][data-id="' + id + '"]'); return !!on && on !== tr; }
+        function codeHtml(e) { return e.is_new ? '<span class="op-new" title="Not in HR yet">New</span>' : '<strong>' + esc(e.code) + '</strong>'; }
+        function picker(sel, o) {
+            sel.select2({
+                width: '100%', placeholder: o.placeholder || 'Search ID, name or contact', dropdownParent: o.parent || $(document.body),
+                ajax: {
+                    url: @json(route('msfl.production.operator-production.employees')), dataType: 'json', delay: 250,
+                    data: function (p) { return { q: p.term || '', page: p.page || 1, designation_id: o.hrOnly ? '' : document.getElementById('opDesig').value, date: @json($date->toDateString()) }; },
+                    processResults: function (d) { if (o.hrOnly) d.results = d.results.filter(function (r) { return !r.is_new && !r.create; }); return d; },
+                },
+                templateResult: function (e) {
+                    if (!e.id || e.loading) return e.text;
+                    if (e.create) return $('<div><strong>+ New:</strong> ' + esc(e.create) + ' <small class="text-muted">(not in HR yet — ID "New")</small></div>');
+                    var on = o.tr && taken(e.id, o.tr);
+                    return $('<div style="line-height:1.25' + (on ? ';opacity:.5' : '') + '">' + (e.is_new ? '<span class="op-new">New</span>' : '<strong>' + esc(e.code) + '</strong>') + ' — ' + esc(e.name) + (on ? ' <small>(already on the list)</small>' : '')
+                        + '<br><small class="text-muted">' + esc(e.designation || '—') + (e.contact ? ' · ' + esc(e.contact) : '') + '</small></div>');
+                },
+                templateSelection: function (e) { return e.name ? (e.is_new ? 'New' : e.code) + ' — ' + e.name : e.text; },
+            }).on('select2:selecting', function (ev) {
+                var e = ev.params.args.data;
+                if (!e.create && o.tr && taken(e.id, o.tr)) { ev.preventDefault(); alert((e.is_new ? 'New' : e.code) + ' ' + e.name + ' is already on the list.'); }
+            }).on('select2:select', function (ev) {
+                var e = ev.params.data;
+                if (!e.create) { o.pick(e); return; }
+                // "+ New: …": the operator is made now (not in HR), then picked like any other.
+                fetch(newUrl, { method: 'POST', headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ name: e.create }) })
+                    .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j.errors && j.errors.name && j.errors.name[0]) || j.message || 'Failed.'); return j; }); })
+                    .then(function (j) { sel.empty().append(new Option(j.text, j.id, true, true)).trigger('change.select2'); o.pick(j); })
+                    .catch(function (err) { sel.val(null).trigger('change'); alert(err.message); });
+            });
+            return sel;
+        }
+
+        // Add Row: a blank row at the end; pick the operator in its ID box (no reload, Save once for all).
         function addRow() {
             var empty = tbody.querySelector('tr[data-empty]');
             if (empty) empty.remove();
@@ -273,28 +336,10 @@
             tbody.appendChild(tr);
             renumber();
             var proc = $(tr).find('select.op-proc-new').select2({ width: '240px', placeholder: '—', allowClear: true }).on('change', function () { dirty = true; });
-            var emp = $(tr).find('select.op-emp');
-            emp.select2({
-                width: '100%', placeholder: 'Search ID, name or contact',
-                ajax: {
-                    url: @json(route('msfl.production.operator-production.employees')), dataType: 'json', delay: 250,
-                    data: function (p) { return { q: p.term || '', page: p.page || 1, designation_id: document.getElementById('opDesig').value, date: @json($date->toDateString()) }; },
-                },
-                templateResult: function (e) {
-                    if (!e.id || e.loading) return e.text;
-                    var on = taken(e.id) && String(e.id) !== tr.dataset.id;
-                    return $('<div style="line-height:1.25' + (on ? ';opacity:.5' : '') + '"><strong>' + esc(e.code) + '</strong> — ' + esc(e.name) + (on ? ' <small>(already on the list)</small>' : '')
-                        + '<br><small class="text-muted">' + esc(e.designation || '—') + (e.contact ? ' · ' + esc(e.contact) : '') + '</small></div>');
-                },
-                templateSelection: function (e) { return e.code ? e.code + ' — ' + e.name : e.text; },
-            }).on('select2:selecting', function (ev) {
-                var e = ev.params.args.data;
-                if (taken(e.id) && String(e.id) !== tr.dataset.id) { ev.preventDefault(); alert(e.code + ' ' + e.name + ' is already on the list.'); }
-            }).on('select2:select', function (ev) {
-                var e = ev.params.data;
+            var emp = picker($(tr).find('select.op-emp'), { tr: tr, pick: function (e) {
                 tr.dataset.id = e.id;
-                tr.dataset.find = (e.code + ' ' + e.name).toLowerCase();
-                // The row's inputs now post as rows[<employee>][…].
+                tr.dataset.find = ((e.is_new ? 'new' : e.code) + ' ' + e.name).toLowerCase();
+                // The row's inputs now post as rows[<operator>][…].
                 tr.querySelectorAll('[data-name]').forEach(function (i) { i.name = 'rows[' + e.id + '][' + i.dataset.name + ']'; });
                 var line = tr.querySelector('select[data-name="line_id"]');
                 if (line && e.line_id) line.value = String(e.line_id);
@@ -308,8 +353,63 @@
                 dirty = true;
                 var next = line && !line.value ? line : tr.querySelector('[data-target]');
                 setTimeout(function () { next.focus(); }, 50);
-            });
+            } });
             setTimeout(function () { emp.select2('open'); }, 50);
+        }
+
+        // ⇄ Change: another operator takes this row (Line / Process / Target / figures stay). The one before goes off the
+        // list from this day (posted as remove + swap); picking the first one again undoes it.
+        table.addEventListener('click', function (ev) {
+            var btn = ev.target.closest('[data-change]');
+            if (!btn) return;
+            var tr = btn.closest('tr[data-row]'), cell = btn.closest('[data-namecell]');
+            if (cell.querySelector('.op-pick')) return;
+            var box = document.createElement('div');
+            box.className = 'op-pick mt-1';
+            box.innerHTML = '<select style="width:100%"></select>';
+            cell.appendChild(box);
+            var sel = picker($(box.querySelector('select')), { tr: tr, placeholder: 'Who works here instead?', pick: function (e) {
+                var old = tr.dataset.id, first = tr.dataset.orig || old;
+                if (String(e.id) === String(old)) { done(); return; }
+                tr.querySelectorAll('[name^="rows[' + old + ']"]').forEach(function (i) { if (!i.hasAttribute('data-swap')) i.name = i.name.replace('rows[' + old + ']', 'rows[' + e.id + ']'); });
+                cell.querySelectorAll('[data-swap]').forEach(function (i) { i.remove(); });
+                if (String(e.id) === String(first)) {
+                    delete tr.dataset.orig;
+                    cell.querySelector('[data-was]') && cell.querySelector('[data-was]').remove();
+                } else if (tr.dataset.fresh !== '1') {
+                    // The operator listed before leaves this row (and the list) from this day.
+                    tr.dataset.orig = first;
+                    cell.insertAdjacentHTML('beforeend', '<input type="hidden" data-swap name="rows[' + first + '][remove]" value="1"><input type="hidden" data-swap name="rows[' + first + '][swap]" value="1">');
+                    if (!cell.querySelector('[data-was]')) cell.insertAdjacentHTML('beforeend', '<span class="op-was" data-was>was: ' + esc(cell.querySelector('[data-nm]').textContent) + ' — changes on Save</span>');
+                }
+                tr.dataset.id = e.id;
+                tr.dataset.find = ((e.is_new ? 'new' : e.code) + ' ' + e.name).toLowerCase();
+                tr.querySelector('[data-code]').innerHTML = codeHtml(e);
+                cell.querySelector('[data-nm]').textContent = e.name;
+                var link = cell.querySelector('[data-link]');
+                if (link) link.remove();
+                dirty = true;
+                done();
+            } });
+            function done() { sel.select2('destroy'); box.remove(); }
+            sel.on('select2:close', function () { setTimeout(function () { if (box.isConnected && !sel.val()) done(); }, 0); });
+            setTimeout(function () { sel.select2('open'); }, 50);
+        });
+
+        // Link to HR (a "New" operator now entered in HR).
+        var linkModal = document.getElementById('opLinkModal');
+        if (linkModal) {
+            var linkSel = picker($('#opLinkEmp'), { hrOnly: true, parent: $(linkModal), placeholder: 'Search the HR employee', pick: function () {} });
+            table.addEventListener('click', function (ev) {
+                var btn = ev.target.closest('[data-link]');
+                if (!btn) return;
+                if (dirty && !confirm('Unsaved changes on this page will be lost. Link anyway?')) return;
+                document.getElementById('opLinkNew').value = btn.dataset.new;
+                document.getElementById('opLinkName').textContent = btn.dataset.label;
+                linkSel.val(null).trigger('change');
+                $(linkModal).modal('show');
+            });
+            document.getElementById('opLinkForm').addEventListener('submit', function () { dirty = false; });
         }
         document.getElementById('opAddRow').addEventListener('click', addRow);
     })();

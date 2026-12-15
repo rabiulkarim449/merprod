@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use ME\MerchandisingSfl\Models\Line;
 
 /**
- * Operator Production: one operator's (HR employee's) day: position (operation), target and output
+ * Operator Production: one operator's (HR employee's — or, negative employee_id, a NewOperator's) day: position (operation), target and output
  * (= Production: a day total, or hour by hour in `hourly` — then output is their sum) and the day's Alter
  * pieces (alter_qty). See Services\OperatorProduction.
  */

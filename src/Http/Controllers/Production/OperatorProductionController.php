@@ -11,6 +11,7 @@ use ME\MerchandisingSfl\Http\Controllers\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use ME\MerchandisingSfl\Models\Line;
+use ME\MerchandisingSfl\Models\Production\NewOperator;
 use ME\MerchandisingSfl\Models\Production\OperatorOutput;
 use ME\MerchandisingSfl\Models\Production\ProcessName;
 use ME\MerchandisingSfl\Services\OperatorProduction;
@@ -127,6 +128,34 @@ class OperatorProductionController extends Controller
 
         return response()->json($this->op->search((string) $request->input('q', ''), $request->integer('designation_id') ?: null, max(1, $request->integer('page', 1)),
             $request->filled('date') ? $this->day($request->input('date')) : null));
+    }
+
+    /** "+ New: …" in the operator search: someone not in HR yet (ID "New"). */
+    public function newOperator(Request $request): JsonResponse
+    {
+        $this->authorize(self::P . 'add');
+        $request->merge(['name' => preg_replace('/\s+/u', ' ', trim((string) $request->input('name')))]);
+        $request->validate(['name' => ['required', 'string', 'min:2', 'max:150']]);
+
+        return response()->json($this->op->createNew($request->input('name')));
+    }
+
+    /** "Link to HR": a "New" operator now entered in HR — their days move to the employee. */
+    public function linkOperator(Request $request): RedirectResponse
+    {
+        $this->authorize(self::P . 'edit');
+        $data = $request->validate([
+            'new_id' => ['required', 'integer'],
+            'employee_id' => ['required', 'integer', Rule::exists('hr_employees', 'id')],
+        ]);
+        $new = NewOperator::query()->whereNull('linked_employee_id')->findOrFail(abs((int) $data['new_id']));
+        $error = $this->op->linkToHr($new, (int) $data['employee_id']);
+        if ($error) {
+            return back()->withErrors([$error]);
+        }
+        $code = DB::table('hr_employees')->where('id', $data['employee_id'])->value('employee_id');
+
+        return back()->with('success', "{$new->name} linked to HR ID {$code} — all their days moved.");
     }
 
     public function settings(Request $request): RedirectResponse

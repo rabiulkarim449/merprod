@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use ME\MerchandisingSfl\Models\Line;
+use ME\MerchandisingSfl\Models\Production\NewOperator;
 use ME\MerchandisingSfl\Models\Production\OperatorOutput;
 use ME\MerchandisingSfl\Models\ReportInput;
 
@@ -18,6 +19,8 @@ use ME\MerchandisingSfl\Models\ReportInput;
  * - Alter = the day's altered pieces (one figure a day), shown on its own: it does not change the %.
  * - Achievement % = production ÷ target × 100; the zone (Green / Yellow / Red) follows the settings.
  * - The full-screen slideshow shows one card per operator for the settings' day (yesterday by default).
+ * - Operator key = hr_employees.id, or −msfl_prod_new_operators.id for someone not in HR yet (ID "New").
+ *   A row's operator can be changed (⇄): the new one keeps the row from that day on, until changed again.
  */
 class OperatorProduction
 {
@@ -204,9 +207,12 @@ class OperatorProduction
         $lineIds = Line::query()->pluck('id')->map(fn ($id) => (int) $id)->flip();
         $hours = array_keys(self::hours());
         $ids = array_map('intval', array_keys($rows));
-        $valid = DB::table('hr_employees')->whereIn('id', $ids ?: [0])->pluck('id')->map(fn ($id) => (int) $id)->flip();
+        $valid = DB::table('hr_employees')->whereIn('id', $ids ?: [0])->pluck('id')->map(fn ($id) => (int) $id)
+            ->merge(NewOperator::query()->whereNull('linked_employee_id')->whereIn('id', array_map(fn ($k) => -$k, array_filter($ids, fn ($k) => $k < 0)) ?: [0])->pluck('id')->map(fn ($id) => -(int) $id))
+            ->flip();
         $existing = OperatorOutput::query()->whereDate('entry_date', $date)->whereIn('employee_id', $ids ?: [0])->get()->keyBy('employee_id');
-        $codes = DB::table('hr_employees')->whereIn('id', $ids ?: [0])->pluck('employee_id', 'id');
+        $codes = DB::table('hr_employees')->whereIn('id', $ids ?: [0])->pluck('employee_id', 'id')->all()
+            + NewOperator::query()->whereIn('id', array_map(fn ($k) => -$k, array_filter($ids, fn ($k) => $k < 0)) ?: [0])->pluck('name', 'id')->mapWithKeys(fn ($n, $id) => [-$id => 'New ' . $n])->all();
         $floor = DB::table('hr_employees')->whereIn('id', $ids ?: [0])->whereNotNull('floor_line_id')->pluck('floor_line_id', 'id');
         $hrLines = Line::query()->whereNotNull('hr_floor_line_id')->pluck('id', 'hr_floor_line_id');
         $carry = $this->carried($date, $ids);
@@ -227,9 +233,11 @@ class OperatorProduction
             }
 
             // × on the Entry page: off the list from this day (until added again).
+            // ⇄ Change: the same, the row (and the day's figures) going to the operator picked instead.
             if (! empty($in['remove'])) {
-                if ($row && $row->output !== null && ! $canDelete) {
-                    $errors[] = $label . 'removing an operator with a saved output needs the Delete permission.';
+                $swap = ! empty($in['swap']);
+                if ($row && $row->output !== null && ! ($swap ? $canEdit : $canDelete)) {
+                    $errors[] = $label . ($swap ? 'changing the operator of a saved row needs the Edit permission.' : 'removing an operator with a saved output needs the Delete permission.');
                     continue;
                 }
                 $onHrLine = $line && ($floor[$empId] ?? null) && (int) ($hrLines[$floor[$empId]] ?? 0) === (int) $line->id;
@@ -430,11 +438,27 @@ class OperatorProduction
 
     // ---------------------------------------------------------------- employees
 
-    /** HR employees as plain arrays: id, code (card ID), name, designation, photo URL (null = none). */
+    /**
+     * Operators as plain arrays: id (key), code (card ID), name, designation, photo URL (null = none), is_new.
+     * Negative ids are operators not in HR yet: code "New".
+     */
     public function employees(array $ids): Collection
     {
+        $ids = array_map('intval', $ids);
+        $newIds = array_map(fn ($k) => -$k, array_filter($ids, fn ($k) => $k < 0));
+        $ids = array_filter($ids, fn ($k) => $k > 0);
+        $new = $newIds ? NewOperator::query()->whereIn('id', $newIds)->get()->toBase()->map(fn ($n) => [
+            'id' => $n->key(),
+            'code' => 'New',
+            'code_sort' => 'zzzz' . mb_strtolower($n->name),
+            'name' => (string) $n->name,
+            'designation' => null,
+            'floor_line' => null,
+            'photo' => null,
+            'is_new' => true,
+        ]) : collect();
         if (! $ids) {
-            return collect();
+            return $new->values();
         }
         $rows = collect();
         foreach (array_chunk(array_values(array_unique($ids)), 500) as $chunk) {
@@ -453,7 +477,8 @@ class OperatorProduction
             'designation' => $e->designation,
             'floor_line' => $e->floor_line_id,
             'photo' => $photos[$e->id] ?? null,
-        ])->values();
+            'is_new' => false,
+        ])->merge($new)->values();
     }
 
     /** employee id => photo URL (HR profile picture). */
@@ -483,8 +508,10 @@ class OperatorProduction
     }
 
     /**
-     * Employee search for the "Add operator" box: ID, name or contact containing $q (empty = everyone),
-     * optionally one designation; 30 a page. Each result: id, code, name, contact, designation.
+     * Operator search for "Add Row" / ⇄ Change on the Entry page: HR employees whose ID, name or contact contains $q
+     * (empty = everyone), optionally one designation, 30 a page; on page 1 also the operators not in HR yet ("New")
+     * with that name, and — $q typed — a "+ New: …" choice to add someone not in HR.
+     * Each result: id, code, name, contact, designation, last line / process / target.
      */
     public function search(string $q, ?int $designationId = null, int $page = 1, ?Carbon $date = null): array
     {
@@ -499,25 +526,69 @@ class OperatorProduction
             ->offset(($page - 1) * $per)->limit($per + 1)
             ->get(['e.id', 'e.employee_id', 'e.name', 'e.mobile', 'e.personal_contact', 'e.floor_line_id', 'd.name as designation']);
         $more = $rows->count() > $per;
-        $rows = $rows->take($per);
+        $rows = $rows->take($per)->map(fn ($e) => (object) ['id' => (int) $e->id, 'code' => (string) $e->employee_id, 'name' => (string) $e->name,
+            'contact' => $e->mobile ?: $e->personal_contact, 'designation' => $e->designation, 'floor_line_id' => $e->floor_line_id]);
+        // Not in HR yet: by name, on the first page (not with a designation filter — they have none).
+        $new = $page === 1 && ! $designationId
+            ? NewOperator::query()->whereNull('linked_employee_id')->when($q !== '', fn ($w) => $w->where('name', 'like', '%' . $q . '%'))
+                ->orderBy('name')->limit(20)->get()->toBase()
+                ->map(fn ($n) => (object) ['id' => $n->key(), 'code' => 'New', 'name' => (string) $n->name, 'contact' => null, 'designation' => 'Not in HR yet', 'floor_line_id' => null])
+            : collect();
+        $rows = $new->merge($rows);
         // "Add Row" on the Entry page fills the row with the operator's last line / process / target.
-        $carry = $date ? $this->carried($date, $rows->pluck('id')->map(fn ($id) => (int) $id)->all()) : [];
+        $carry = $date ? $this->carried($date, $rows->pluck('id')->all()) : [];
         $hrLines = Line::query()->whereNotNull('hr_floor_line_id')->pluck('id', 'hr_floor_line_id');
 
-        return [
-            'results' => $rows->map(fn ($e) => [
-                'id' => $e->id,
-                'text' => $e->employee_id . ' — ' . $e->name,
-                'code' => (string) $e->employee_id,
-                'name' => (string) $e->name,
-                'contact' => $e->mobile ?: $e->personal_contact,
-                'designation' => $e->designation,
-                'line_id' => ($carry[$e->id]['line_id'] ?? null) ?: ($e->floor_line_id ? ($hrLines[$e->floor_line_id] ?? null) : null),
-                'position' => $carry[$e->id]['position'] ?? null,
-                'target' => $carry[$e->id]['target'] ?? null,
-            ])->values()->all(),
-            'pagination' => ['more' => $more],
-        ];
+        $results = $rows->map(fn ($e) => [
+            'id' => $e->id,
+            'text' => $e->code . ' — ' . $e->name,
+            'code' => $e->code,
+            'name' => $e->name,
+            'contact' => $e->contact,
+            'designation' => $e->designation,
+            'is_new' => $e->id < 0,
+            'line_id' => ($carry[$e->id]['line_id'] ?? null) ?: ($e->floor_line_id ? ($hrLines[$e->floor_line_id] ?? null) : null),
+            'position' => $carry[$e->id]['position'] ?? null,
+            'target' => $carry[$e->id]['target'] ?? null,
+        ])->values()->all();
+        if ($page === 1 && mb_strlen($q) >= 2 && ! ctype_digit($q)) {
+            $results[] = ['id' => 'create', 'text' => '+ New: ' . $q, 'create' => mb_substr($q, 0, 150)];
+        }
+
+        return ['results' => $results, 'pagination' => ['more' => $more]];
+    }
+
+    /** "+ New: …" — an operator not in HR yet; returns the search-result shape (id = −new id). */
+    public function createNew(string $name): array
+    {
+        $n = NewOperator::create(['name' => $name, 'created_by' => auth()->id()]);
+
+        return ['id' => $n->key(), 'text' => 'New — ' . $n->name, 'code' => 'New', 'name' => $n->name, 'designation' => 'Not in HR yet', 'is_new' => true,
+            'line_id' => null, 'position' => null, 'target' => null];
+    }
+
+    /**
+     * "Link to HR": an operator added as "New" now has an HR record — all their days move to the employee.
+     * Refused when the employee already has figures on one of those days. Returns an error message or null.
+     */
+    public function linkToHr(NewOperator $new, int $employeeId): ?string
+    {
+        $key = $new->key();
+        $days = OperatorOutput::query()->where('employee_id', $key)->pluck('entry_date')->map(fn ($d) => Carbon::parse($d)->toDateString());
+        $clash = $days->isEmpty() ? collect() : OperatorOutput::query()->where('employee_id', $employeeId)
+            ->whereIn(DB::raw('DATE(entry_date)'), $days->all())->get();
+        $busy = $clash->filter(fn ($r) => $r->output !== null && ! $r->removed);
+        if ($busy->isNotEmpty()) {
+            return 'This employee already has production on ' . $busy->map(fn ($r) => $r->entry_date->format('d M Y'))->implode(', ') . ' — fix that day first.';
+        }
+        DB::transaction(function () use ($new, $key, $employeeId, $clash) {
+            // The employee's own rows those days hold only a carried setup / a "removed" mark: the New one's day wins.
+            OperatorOutput::query()->whereIn('id', $clash->pluck('id')->all() ?: [0])->delete();
+            OperatorOutput::query()->where('employee_id', $key)->update(['employee_id' => $employeeId, 'updated_by' => auth()->id()]);
+            $new->update(['linked_employee_id' => $employeeId, 'linked_at' => now(), 'updated_by' => auth()->id()]);
+        });
+
+        return null;
     }
 
     /** Designations for the "Add operator" filter: id => name (those with active employees). */
