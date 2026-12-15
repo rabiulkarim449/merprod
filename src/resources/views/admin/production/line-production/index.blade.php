@@ -48,15 +48,6 @@
                 </div>
                 <div class="col-md-3 mb-2 d-flex align-items-end flex-wrap gap-1">
                     <button type="submit" class="btn btn-sm ui-act ui-act-filter" title="Filter"><i class="fa-solid fa-filter"></i> Filter</button>
-                    @php $quick = ['Today' => [today(), today()], '7 days' => [today()->subDays(6), today()], '15 days' => [today()->subDays(14), today()], 'This month' => [today()->startOfMonth(), today()], 'Last month' => [today()->subMonthNoOverflow()->startOfMonth(), today()->subMonthNoOverflow()->endOfMonth()]]; @endphp
-                    <div class="dropdown d-inline-block">
-                        <button type="button" class="btn btn-sm ui-act ui-act-nav dropdown-toggle" data-toggle="dropdown" title="Quick date range"><i class="fa-regular fa-calendar"></i> Range</button>
-                        <div class="dropdown-menu">
-                            @foreach($quick as $label => [$a, $b])
-                                <a class="dropdown-item" href="{{ route('msfl.production.line-production.index', array_filter(['from_date' => $a->toDateString(), 'to_date' => $b->toDateString(), 'line_id' => request('line_id'), 'from' => $from, 'to' => $to])) }}">{{ $label }}</a>
-                            @endforeach
-                        </div>
-                    </div>
                     <a href="{{ route('msfl.production.line-production.index') }}" class="btn btn-sm ui-act ui-act-reset" title="Reset"><i class="fa-solid fa-rotate-left"></i> Reset</a>
                 </div>
             </form>
