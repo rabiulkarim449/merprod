@@ -1,7 +1,8 @@
 {{--
     Header of every v2 print (printMaster2), same look as the other packages' prints:
     logo, company name and address centered, then the document / report title.
-    props: title, subtitle (optional, e.g. the period), page (optional @page size, default 'A4 portrait')
+    props: title, subtitle (optional, e.g. the period), page (optional @page size, default 'A4 portrait'),
+           subtitleBelow (optional: the subtitle on its own line under the title instead of "(…)" next to it)
 --}}
 @include('merchandising-sfl::admin.partials.print-kit', ['page' => $page ?? 'A4 portrait'])
 <div class="print-header">
@@ -14,7 +15,10 @@
             <div class="company-address">{{ general()->address_one }}</div>
         @endif
     </div>
-    <div class="msfl-print-title">{{ $title }}@if(! empty($subtitle)) <small>({{ $subtitle }})</small>@endif</div>
+    <div class="msfl-print-title">{{ $title }}@if(! empty($subtitle) && empty($subtitleBelow)) <small>({{ $subtitle }})</small>@endif</div>
+    @if(! empty($subtitle) && ! empty($subtitleBelow))
+        <div style="text-align:center; font-size:12px; margin-top:2px;">{{ $subtitle }}</div>
+    @endif
     <div class="print-time"><i>Printed {{ now()->format('d-m-Y H:i') }} · {{ auth()->user()?->name }}</i></div>
     <div style="clear:both"></div>
 </div>

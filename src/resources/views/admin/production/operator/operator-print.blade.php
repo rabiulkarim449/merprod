@@ -23,7 +23,7 @@
 @endpush
 
 @section('contents')
-    @include('merchandising-sfl::admin.partials.print-header', ['title' => 'Operator Production', 'subtitle' => $period, 'page' => 'A4 portrait'])
+    @include('merchandising-sfl::admin.partials.print-header', ['title' => 'Operator Production', 'subtitle' => 'Date: ' . $period, 'subtitleBelow' => true, 'page' => 'A4 portrait'])
     <table class="op-who">
         <tr><td>ID: <strong>{{ $operator['is_new'] ? 'New' : $operator['code'] }}</strong></td><td>Name: <strong>{{ $operator['name'] }}</strong></td>
             @if($operator['designation'])<td>Designation: <strong>{{ $operator['designation'] }}</strong></td>@endif
