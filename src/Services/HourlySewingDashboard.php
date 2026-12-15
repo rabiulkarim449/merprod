@@ -26,7 +26,9 @@ use ME\MerchandisingSfl\Models\Style;
  *   Hour gap   =IF(COUNT(C8:D8)=2,D8-C8,"")
  *   Cum target =IF(COUNT($C$8:C8)=0,"",IF(COUNT(C8:D8)=0,"",SUM($C$8:C8)))
  *   Cum output =IF(COUNT($D$8:D8)=0,"",IF(COUNT(C8:D8)=0,"",SUM($D$8:D8)))
- *   Cum gap    =IF(OR(COUNT(C8:D8)<2,COUNT($E$8:E8)<>COUNT($C$8:C8),COUNT($E$8:E8)<>COUNT($D$8:D8)),"",G8-F8)
+ *   Cum gap    = G8-F8 on an hour with both target and output. (The sheet's
+ *              =IF(OR(COUNT(C8:D8)<2,COUNT($E$8:E8)<>COUNT($C$8:C8),…),"",G8-F8) left it blank for the rest of
+ *              the day once one hour had a target but no output — e.g. 8-9 not written — so that is not followed.)
  *   TOTAL gap  =IF(OR(COUNT(E)=0,COUNT(E)<>COUNT(C),COUNT(E)<>COUNT(D)),"",D19-C19)
  *   Target achievement = total output ÷ total target × 100
  */
@@ -230,7 +232,8 @@ class HourlySewingDashboard
             }
             $cumTarget = $countC === 0 || ! $any ? null : $sumC;
             $cumOutput = $countD === 0 || ! $any ? null : $sumD;
-            $cumGap = ! $both || $countE !== $countC || $countE !== $countD ? null : $cumOutput - $cumTarget;
+            // An hour without output earlier (e.g. 8-9 not written) no longer blanks the rest of the day.
+            $cumGap = $both ? $cumOutput - $cumTarget : null;
 
             $hours[$h] = $slot + [
                 'hour' => $h,
