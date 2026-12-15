@@ -20,6 +20,7 @@
     .text-right { text-align: right; } .text-center { text-align: center; }
     .op-z { font-weight: 700; } .op-z-green { color: #15803d; } .op-z-yellow { color: #a16207; } .op-z-red { color: #b91c1c; }
     .op-sum { font-size: 11px; margin: 4px 0 6px; }
+    table.op-print tbody.op-grp { page-break-inside: avoid; break-inside: avoid; }
     @media print { table.op-print thead th, table.op-print tfoot th, .op-z { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 </style>
 @endpush
@@ -33,39 +34,42 @@
     <table class="op-print">
         <thead>
             <tr>
-                <th>#</th><th>ID</th><th>Name</th><th>Line</th><th>Process Name</th>
+                <th>#</th><th>Line</th><th>OP Name</th><th>ID</th><th>Process Name</th>
                 @unless($oneDay)<th class="text-right">Days</th>@endunless
-                <th class="text-right">Target</th><th class="text-right">Output</th><th class="text-right">Achv. %</th><th>Zone</th>
+                <th>Status</th><th class="text-right">{{ $oneDay ? 'Day Total' : 'Total' }}</th><th class="text-right">Achv. %</th><th>Zone</th>
             </tr>
         </thead>
-        <tbody>
-            @forelse($rows as $i => $r)
+        @forelse($rows as $i => $r)
+            <tbody class="op-grp">
                 <tr>
-                    <td class="text-center">{{ $i + 1 }}</td>
-                    <td><strong>{{ $r['code'] }}</strong></td>
-                    <td>{{ $r['name'] }}</td>
-                    <td>{{ $r['line'] ?? '—' }}</td>
-                    <td>{{ $r['position'] ?? '—' }}</td>
-                    @unless($oneDay)<td class="text-right">{{ $r['days'] }}</td>@endunless
+                    <td rowspan="3" class="text-center">{{ $i + 1 }}</td>
+                    <td rowspan="3">{{ $r['line'] ?? '—' }}</td>
+                    <td rowspan="3">{{ $r['name'] }}</td>
+                    <td rowspan="3"><strong>{{ $r['code'] }}</strong></td>
+                    <td rowspan="3">{{ $r['position'] ?? '—' }}</td>
+                    @unless($oneDay)<td rowspan="3" class="text-right">{{ $r['days'] }}</td>@endunless
+                    <td>Target</td>
                     <td class="text-right">{{ $r['target'] !== null ? number_format($r['target']) : '—' }}</td>
-                    <td class="text-right"><strong>{{ number_format($r['output']) }}</strong></td>
-                    <td class="text-right op-z op-z-{{ $r['zone'] }}">{{ $pctTxt($r['pct']) }}</td>
-                    <td class="op-z op-z-{{ $r['zone'] }}">{{ $r['zone'] ? $zones[$r['zone']] : 'no target' }}</td>
+                    <td rowspan="3" class="text-right op-z op-z-{{ $r['zone'] }}">{{ $pctTxt($r['pct']) }}</td>
+                    <td rowspan="3" class="op-z op-z-{{ $r['zone'] }}">{{ $r['zone'] ? $zones[$r['zone']] : 'no target' }}</td>
                 </tr>
-            @empty
-                <tr><td colspan="{{ $oneDay ? 9 : 10 }}" class="text-center">No operator production in this period.</td></tr>
-            @endforelse
-        </tbody>
+                <tr><td>Production</td><td class="text-right"><strong>{{ number_format($r['output']) }}</strong></td></tr>
+                <tr><td>Alter</td><td class="text-right">{{ number_format($r['alter']) }}</td></tr>
+            </tbody>
+        @empty
+            <tbody><tr><td colspan="{{ $oneDay ? 9 : 10 }}" class="text-center">No operator production in this period.</td></tr></tbody>
+        @endforelse
         @if($rows->isNotEmpty())
             @php $tTarget = $rows->sum('target'); $tOut = $rows->filter(fn ($r) => $r['target'])->sum('output'); @endphp
             <tfoot>
                 <tr>
-                    <th colspan="{{ $oneDay ? 5 : 6 }}" class="text-right">Total</th>
-                    <th class="text-right">{{ number_format($tTarget) }}</th>
-                    <th class="text-right">{{ number_format($rows->sum('output')) }}</th>
-                    <th class="text-right">{{ $pctTxt($tTarget ? round($tOut / $tTarget * 100, 1) : null) }}</th>
-                    <th></th>
+                    <th rowspan="3" colspan="{{ $oneDay ? 5 : 6 }}" class="text-right">Total</th>
+                    <th>Target</th><th class="text-right">{{ number_format($tTarget) }}</th>
+                    <th rowspan="3" class="text-right">{{ $pctTxt($tTarget ? round($tOut / $tTarget * 100, 1) : null) }}</th>
+                    <th rowspan="3"></th>
                 </tr>
+                <tr><th>Production</th><th class="text-right">{{ number_format($rows->sum('output')) }}</th></tr>
+                <tr><th>Alter</th><th class="text-right">{{ number_format($rows->sum('alter')) }}</th></tr>
             </tfoot>
         @endif
     </table>

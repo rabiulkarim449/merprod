@@ -712,14 +712,14 @@ class PageHelp
             ],
             'production.operator-production' => [
                 'title' => 'Operator Production',
-                'what' => 'প্রতিদিন কোন operator কত pcs করল তার হিসাব। Operator-রা খাতায় হাতে লেখে, একজন এখানে তোলে — দিনের মোট, বা <strong>Hourly entry</strong> চালু করে ঘণ্টায় ঘণ্টায়। <strong>Target</strong> আর <strong>Process Name</strong> IE একবার লিখলেই পরের দিনগুলোতে আপনা থেকে আসে, বদলালে সেদিন থেকে নতুনটা চলে। Achievement % = Output ÷ Target × 100, তা থেকে Green / Yellow / Red zone।',
+                'what' => 'প্রতিদিন কোন operator কত pcs করল তার হিসাব। Operator-রা খাতায় হাতে লেখে, একজন এখানে তোলে — দিনের মোট, বা <strong>Hourly entry</strong> চালু করে ঘণ্টায় ঘণ্টায়। <strong>Target</strong> আর <strong>Process Name</strong> IE একবার লিখলেই পরের দিনগুলোতে আপনা থেকে আসে, বদলালে সেদিন থেকে নতুনটা চলে। প্রতিজনের <strong>Target</strong>, <strong>Production</strong> আর <strong>Alter</strong> একই ঘরে একটার নিচে আরেকটা। Achievement % = Production ÷ Target × 100 (Alter আলাদা দেখায়, % কমায় না), তা থেকে Green / Yellow / Red zone।',
                 'steps' => [
-                    '<strong>Entry</strong>: তারিখ আর Line বেছে Load — HR-এ যাদের Floor / Line এই line, তারা আসে; <strong>All lines</strong> বাছলে সব Operator আসে, প্রতিজনের Line একবার বেছে দিন (পরের দিন নিজে আসে)। নতুন কাউকে যোগ করতে <strong>Add Row</strong> চাপুন, সারির ID ঘরে ID / নাম / mobile লিখে বেছে নিন — আগের line, process, target নিজে বসে; যতজন লাগে Add Row দিয়ে যোগ করে শেষে একবার Save। Output (বা ঘণ্টা) লিখে <strong>Save</strong>।',
-                    'Report: একদিন বা <strong>From – To</strong> দিয়ে Filter — প্রতি operator-এর মোট Target, Output, %, Zone। কোনো সারিতে click করলে operator-এর card দেখায়।',
+                    '<strong>Entry</strong>: তারিখ আর Line বেছে Load — HR-এ যাদের Floor / Line এই line, তারা আসে; <strong>All lines</strong> বাছলে সব Operator আসে, প্রতিজনের Line একবার বেছে দিন (পরের দিন নিজে আসে)। নতুন কাউকে যোগ করতে <strong>Add Row</strong> চাপুন, সারির ID ঘরে ID / নাম / mobile লিখে বেছে নিন — আগের line, process, target নিজে বসে; যতজন লাগে Add Row দিয়ে যোগ করে শেষে একবার Save। Production (বা ঘণ্টা) আর Alter লিখে <strong>Save</strong>। Alter দিনে একবার, মোট সংখ্যা।',
+                    'Report: একদিন বা <strong>From – To</strong> দিয়ে Filter — প্রতি operator-এর Target / Production / Alter তিন সারিতে, পাশে মোট, %, Zone। কোনো সারিতে click করলে operator-এর card দেখায়।',
                     '<strong>Full Screen</strong>: TV-তে operator-দের card একটা একটা করে ডান থেকে বামে আসে। কতজন (top), কোন ক্রমে, কত সেকেন্ড, কোন দিন (গতকাল / আজ), কোন line / zone, আর zone-এর % — সব <strong>Settings</strong>-এ।',
                     '<strong>Process List</strong> (Settings-এর পাশে): Entry-তে যে Process Name বাছা হয় তার list — এখানে Add, Edit (নাম বদলালে আগের entry-তেও বদলায়), Delete (শুধু list থেকে যায়, আগের দিনের entry-তে নাম থাকে)।',
                 ],
-                'example' => 'ID 4146 Hira, Front Rise Hook & Eye Close: Target 800, Output 510 → 64% → Red Zone (70%-এর নিচে)। Zone: 85% বা বেশি Green, 70% থেকে 85%-এর নিচে Yellow, 70%-এর নিচে Red (Settings-এ বদলানো যায়)।',
+                'example' => 'ID 4146 Hira, Front Rise Hook & Eye Close: Target 800, Production 510, Alter 20 → 510 ÷ 800 = 64% → Red Zone (70%-এর নিচে)। Zone: 85% বা বেশি Green, 70% থেকে 85%-এর নিচে Yellow, 70%-এর নিচে Red (Settings-এ বদলানো যায়)।',
                 'before' => 'HR → Employee (Floor / Line, ছবি)',
                 'after' => '—',
             ],

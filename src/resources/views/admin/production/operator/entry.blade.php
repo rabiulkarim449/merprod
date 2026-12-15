@@ -19,6 +19,12 @@
         .op-entry td, .op-entry th { vertical-align: middle; white-space: nowrap; }
         .op-entry input.form-control { height: 28px; padding: 2px 6px; font-size: 13px; }
         .op-entry .op-num { width: 80px; text-align: right; }
+        /* Target / Production / Alter: one cell, one under the other */
+        .op-entry .op-tpa { padding: 3px 6px; }
+        .op-entry .op-tpa-r { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+        .op-entry .op-tpa-r + .op-tpa-r { margin-top: 2px; }
+        .op-entry .op-tpa-k { font-size: 11px; color: #64748b; width: 66px; text-align: left; }
+        .op-entry .op-tpa .op-carried { text-align: right; }
         .op-entry .op-hr { width: 58px; text-align: right; padding: 2px 4px !important; }
         .op-entry .op-pos { min-width: 190px; }
         .op-entry .select2-container .select2-selection--single { height: 28px; }
@@ -73,9 +79,9 @@
                         <table class="table table-bordered table-sm op-entry {{ $hourlyOn ? 'op-hourly' : '' }}" id="opEntry">
                             <thead>
                                 <tr>
-                                    <th>#</th><th>ID</th><th>Name</th>@if($all)<th>Line</th>@endif<th>Process Name</th><th class="text-right">Target</th>
+                                    <th>#</th><th>ID</th><th>Name</th>@if($all)<th>Line</th>@endif<th>Process Name</th><th class="text-right">Target / Production / Alter</th>
                                     @foreach($hours as $h => $label)<th class="op-h text-center small">{{ $label }}</th>@endforeach
-                                    <th class="text-right">Output</th><th class="text-right">Achv. %</th><th>Zone</th><th></th>
+                                    <th class="text-right">Achv. %</th><th>Zone</th><th></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -102,14 +108,15 @@
                                             @if($proc !== '' && ! $processes->contains($proc))<option value="{{ $proc }}" selected>{{ $proc }} (not on the list)</option>@endif
                                             @foreach($processes as $pn)<option value="{{ $pn }}" @selected($proc === $pn)>{{ $pn }}</option>@endforeach
                                         </select></td>
-                                        <td>
-                                            <input type="number" min="0" name="{{ $n }}[target]" class="form-control op-num" data-target value="{{ $o['target'] ?? $r['target'] }}">
+                                        <td class="op-tpa">
+                                            <div class="op-tpa-r"><span class="op-tpa-k">Target</span><input type="number" min="0" name="{{ $n }}[target]" class="form-control op-num" data-target value="{{ $o['target'] ?? $r['target'] }}"></div>
                                             @if($r['carried'])<span class="op-carried">last target</span>@endif
+                                            <div class="op-tpa-r"><span class="op-tpa-k">Production</span><input type="number" min="0" name="{{ $n }}[output]" class="form-control op-num" data-output value="{{ $o['output'] ?? $r['output'] }}"></div>
+                                            <div class="op-tpa-r"><span class="op-tpa-k">Alter</span><input type="number" min="0" name="{{ $n }}[alter]" class="form-control op-num" data-alter value="{{ $o['alter'] ?? $r['alter'] }}"></div>
                                         </td>
                                         @foreach($hours as $h => $label)
                                             <td class="op-h"><input type="number" min="0" name="{{ $n }}[hourly][{{ $h }}]" class="form-control op-hr" data-hour value="{{ $hourly[$h] ?? '' }}"></td>
                                         @endforeach
-                                        <td><input type="number" min="0" name="{{ $n }}[output]" class="form-control op-num" data-output value="{{ $o['output'] ?? $r['output'] }}"></td>
                                         <td class="text-right" data-pct></td>
                                         <td data-zone></td>
                                         <td class="text-center">
@@ -118,7 +125,7 @@
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr data-empty><td colspan="{{ ($all ? 10 : 9) + count($hours) }}" class="text-muted text-center">No operator {{ $all ? 'yet' : 'on this line yet' }}. Press <strong>Add Row</strong>, search the operator (ID, name or contact), set the {{ $all ? 'line, ' : '' }}process, target and output — add as many rows as needed, then <strong>Save</strong> once; they come back every day.</td></tr>
+                                    <tr data-empty><td colspan="{{ ($all ? 9 : 8) + count($hours) }}" class="text-muted text-center">No operator {{ $all ? 'yet' : 'on this line yet' }}. Press <strong>Add Row</strong>, search the operator (ID, name or contact), set the {{ $all ? 'line, ' : '' }}process, target, production and alter — add as many rows as needed, then <strong>Save</strong> once; they come back every day.</td></tr>
                                 @endforelse
                             </tbody>
                         </table>
@@ -148,11 +155,15 @@
                                 <option value="">—</option>
                                 @foreach($processes as $pn)<option value="{{ $pn }}">{{ $pn }}</option>@endforeach
                             </select></td>
-                            <td><input type="number" min="0" data-name="target" class="form-control op-num" data-target><span class="op-carried" data-carried style="display:none">last target</span></td>
+                            <td class="op-tpa">
+                                <div class="op-tpa-r"><span class="op-tpa-k">Target</span><input type="number" min="0" data-name="target" class="form-control op-num" data-target></div>
+                                <span class="op-carried" data-carried style="display:none">last target</span>
+                                <div class="op-tpa-r"><span class="op-tpa-k">Production</span><input type="number" min="0" data-name="output" class="form-control op-num" data-output></div>
+                                <div class="op-tpa-r"><span class="op-tpa-k">Alter</span><input type="number" min="0" data-name="alter" class="form-control op-num" data-alter></div>
+                            </td>
                             @foreach($hours as $h => $label)
                                 <td class="op-h"><input type="number" min="0" data-name="hourly][{{ $h }}" class="form-control op-hr" data-hour></td>
                             @endforeach
-                            <td><input type="number" min="0" data-name="output" class="form-control op-num" data-output></td>
                             <td class="text-right" data-pct></td>
                             <td data-zone></td>
                             <td class="text-center">
@@ -163,12 +174,12 @@
                     </template>
                 </form>
                 <p class="small text-muted mt-2 mb-0">
-                    Write the pieces from the operators' books: the day's <strong>Output</strong>, or switch on <strong>Hourly entry</strong> and fill the hours (any time, as often as needed; Output = the hours added up).
+                    Write the pieces from the operators' books: the day's <strong>Production</strong>, or switch on <strong>Hourly entry</strong> and fill the hours (any time, as often as needed; Production = the hours added up). <strong>Alter</strong> = the day's altered pieces (one figure a day); it is shown on its own — Achv. % = Production ÷ Target.
                     New operator: <strong>Add Row</strong>, type the ID, name or contact in the row and pick — their last line, process and target come in; add as many rows as needed and <strong>Save</strong> once. After Save they stay on the list.
                     @if($all) Pick each one's <strong>Line</strong> once; it comes back the next days. @endif
                     <strong>Target</strong> and <strong>Process Name</strong> come from the operator's last entry — change them and the new ones carry on from this day.
-                    Without Output, a changed Line / Process / Target is still saved for the next days (not counted as production); clearing a saved Output removes that day's figures{{ $canDelete ? "" : " (needs the Delete permission)" }}.
-                    Added someone by mistake? Press <strong>&times;</strong> on the row: one not saved yet goes at once; a saved one goes on <strong>Save</strong> and is not listed from this day (add again to bring back){{ $canDelete ? "" : " — one with this day's Output needs the Delete permission" }}.
+                    Without Production, a changed Line / Process / Target is still saved for the next days (not counted as production); clearing a saved Production removes that day's figures{{ $canDelete ? "" : " (needs the Delete permission)" }}.
+                    Added someone by mistake? Press <strong>&times;</strong> on the row: one not saved yet goes at once; a saved one goes on <strong>Save</strong> and is not listed from this day (add again to bring back){{ $canDelete ? "" : " — one with this day's Production needs the Delete permission" }}.
                     @unless($canEdit) Changing a saved operator needs the Edit permission. @endunless
                 </p>
             @endif
@@ -214,7 +225,8 @@
             if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
             e.preventDefault();
             var td = e.target.closest('td'), tr = td.parentElement, col = Array.prototype.indexOf.call(tr.children, td);
-            var next = tr.nextElementSibling && tr.nextElementSibling.children[col] && tr.nextElementSibling.children[col].querySelector('input');
+            var k = Array.prototype.indexOf.call(td.querySelectorAll('input'), e.target); // Target / Production / Alter: the same box below
+            var next = tr.nextElementSibling && tr.nextElementSibling.children[col] && tr.nextElementSibling.children[col].querySelectorAll('input')[k];
             if (next) { next.focus(); next.select(); }
         });
 

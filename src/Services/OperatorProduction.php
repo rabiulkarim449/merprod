@@ -14,8 +14,9 @@ use ME\MerchandisingSfl\Models\ReportInput;
  *
  * - Target and position are typed by IE once and carried to the next days until changed:
  *   a day without its own row shows the operator's latest earlier row.
- * - Output is a day total, or hour by hour (then the total is their sum).
- * - Achievement % = output ÷ target × 100; the zone (Green / Yellow / Red) follows the settings.
+ * - Production (column `output`) is a day total, or hour by hour (then the total is their sum).
+ * - Alter = the day's altered pieces (one figure a day), shown on its own: it does not change the %.
+ * - Achievement % = production ÷ target × 100; the zone (Green / Yellow / Red) follows the settings.
  * - The full-screen slideshow shows one card per operator for the settings' day (yesterday by default).
  */
 class OperatorProduction
@@ -156,6 +157,7 @@ class OperatorProduction
                 'position' => $row?->position ?? $prev['position'] ?? null,
                 'target' => $row?->target ?? $prev['target'] ?? null,
                 'output' => $row?->output,
+                'alter' => $row?->alter_qty,
                 'hourly' => $row?->hourly ?? [],
                 'carried' => ! $row && $prev,
                 // Only on the page because it was just added (not saved yet): × simply drops it.
@@ -192,7 +194,7 @@ class OperatorProduction
     }
 
     /**
-     * Save the entry grid of one day. $rows = employee_id => [position, target, output, hourly[h], line_id (all lines)].
+     * Save the entry grid of one day. $rows = employee_id => [position, target, output (production), alter, hourly[h], line_id (all lines)].
      * $line = the page's line, or null (all lines: each row brings its own line_id).
      * A row without output keeps only a changed line / position / target (for the next days, not production);
      * clearing a saved output removes the day's row. Returns [added, changed, removed, errors].
@@ -231,7 +233,7 @@ class OperatorProduction
                     continue;
                 }
                 $onHrLine = $line && ($floor[$empId] ?? null) && (int) ($hrLines[$floor[$empId]] ?? 0) === (int) $line->id;
-                $off = ['line_id' => null, 'position' => null, 'target' => null, 'output' => null, 'hourly' => null, 'removed' => true];
+                $off = ['line_id' => null, 'position' => null, 'target' => null, 'output' => null, 'alter_qty' => null, 'hourly' => null, 'removed' => true];
                 if (isset($carry[$empId]) || $onHrLine) {
                     if (! $marker) {
                         $plan[] = $row ? ['off', $row, $off] : ['offNew', $empId, $off];
@@ -253,7 +255,8 @@ class OperatorProduction
             }
             $outRaw = trim((string) ($in['output'] ?? ''));
             $tgtRaw = trim((string) ($in['target'] ?? ''));
-            foreach (['output' => $outRaw, 'target' => $tgtRaw] as $f => $v) {
+            $altRaw = trim((string) ($in['alter'] ?? ''));
+            foreach (['production' => $outRaw, 'target' => $tgtRaw, 'alter' => $altRaw] as $f => $v) {
                 if ($v !== '' && ! ctype_digit($v)) {
                     $errors[] = $label . "{$f} must be a whole number.";
                     continue 2;
@@ -266,7 +269,12 @@ class OperatorProduction
             }
             $position = mb_substr(trim((string) ($in['position'] ?? '')), 0, 150) ?: null;
             $target = $tgtRaw === '' ? null : min((int) $tgtRaw, 4294967295);
+            $alter = $altRaw === '' ? null : min((int) $altRaw, 4294967295);
 
+            if ($output === null && $alter !== null) {
+                $errors[] = $label . 'Alter needs the Production of the day.';
+                continue;
+            }
             if ($output === null) {
                 if ($row && $row->output !== null) {
                     // A saved output cleared → the day's row goes (the last earlier one is carried again).
@@ -288,8 +296,8 @@ class OperatorProduction
                 if ($setup == $shown) {
                     continue;
                 }
-                $plan[] = $row ? ['update', $row, $setup + ['output' => null, 'hourly' => null]]
-                    : ($marker ? ['update', $marker, $setup + ['output' => null, 'hourly' => null, 'removed' => false]] : ['create', $empId, $setup + ['output' => null, 'hourly' => null]]);
+                $plan[] = $row ? ['update', $row, $setup + ['output' => null, 'alter_qty' => null, 'hourly' => null]]
+                    : ($marker ? ['update', $marker, $setup + ['output' => null, 'alter_qty' => null, 'hourly' => null, 'removed' => false]] : ['create', $empId, $setup + ['output' => null, 'alter_qty' => null, 'hourly' => null]]);
                 continue;
             }
 
@@ -302,10 +310,11 @@ class OperatorProduction
                 'position' => $position,
                 'target' => $target,
                 'output' => $output,
+                'alter_qty' => $alter,
                 'hourly' => $hourly ?: null,
             ];
             if ($row) {
-                $before = ['line_id' => (int) $row->line_id, 'position' => $row->position, 'target' => $row->target, 'output' => $row->output === null ? null : (int) $row->output, 'hourly' => $row->hourly ?: null];
+                $before = ['line_id' => (int) $row->line_id, 'position' => $row->position, 'target' => $row->target, 'output' => $row->output === null ? null : (int) $row->output, 'alter_qty' => $row->alter_qty === null ? null : (int) $row->alter_qty, 'hourly' => $row->hourly ?: null];
                 if ($before == $data) {
                     continue;
                 }
@@ -350,7 +359,7 @@ class OperatorProduction
     // ---------------------------------------------------------------- report
 
     /**
-     * One row per operator over $from … $to: target and output added up over the days entered,
+     * One row per operator over $from … $to: target, production (output) and alter added up over the days entered,
      * achievement % and zone. Latest position / line of the range.
      */
     public function report(Carbon $from, Carbon $to, ?int $lineId = null, ?string $zone = null, ?array $settings = null): Collection
@@ -381,6 +390,7 @@ class OperatorProduction
                 'days' => $days->count(),
                 'target' => $target ?: null,
                 'output' => $output,
+                'alter' => (int) $days->sum('alter_qty'),
                 'pct' => $pct,
                 'zone' => self::zone($pct, $settings),
                 'hourly' => $days->count() === 1 ? ($last->hourly ?: []) : [],

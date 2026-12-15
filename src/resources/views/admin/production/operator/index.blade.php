@@ -72,46 +72,50 @@
                 <table class="table table-bordered table-sm align-middle op-table">
                     <thead>
                         <tr>
-                            <th style="width:40px">#</th><th>ID</th><th>Name</th><th>Line</th><th>Process Name</th>
+                            <th style="width:40px">#</th><th>Line</th><th>OP Name</th><th>ID</th><th>Process Name</th>
                             @unless($oneDay)<th class="text-right">Days</th>@endunless
-                            <th class="text-right">Target</th><th class="text-right">Output</th><th class="text-right">Achv. %</th><th>Zone</th>
+                            <th>Status</th><th class="text-right">{{ $oneDay ? 'Day Total' : 'Total' }}</th><th class="text-right">Achv. %</th><th>Zone</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        @forelse($rows as $i => $r)
-                            <tr class="op-row" data-card="{{ $i }}" title="Click: operator card">
-                                <td>{{ $i + 1 }}</td>
-                                <td><strong>{{ $r['code'] }}</strong></td>
-                                <td>{{ $r['name'] }}</td>
-                                <td>{{ $r['line'] ?? '—' }}</td>
-                                <td>{{ $r['position'] ?? '—' }}</td>
-                                @unless($oneDay)<td class="text-right">{{ $r['days'] }}</td>@endunless
+                    {{-- One block per operator: Target / Production / Alter one under the other, the rest merged. --}}
+                    @forelse($rows as $i => $r)
+                        <tbody class="op-row op-grp" data-card="{{ $i }}" title="Click: operator card">
+                            <tr>
+                                <td rowspan="3">{{ $i + 1 }}</td>
+                                <td rowspan="3">{{ $r['line'] ?? '—' }}</td>
+                                <td rowspan="3">{{ $r['name'] }}</td>
+                                <td rowspan="3"><strong>{{ $r['code'] }}</strong></td>
+                                <td rowspan="3">{{ $r['position'] ?? '—' }}</td>
+                                @unless($oneDay)<td rowspan="3" class="text-right">{{ $r['days'] }}</td>@endunless
+                                <td class="op-st">Target</td>
                                 <td class="text-right">{{ $r['target'] !== null ? number_format($r['target']) : '—' }}</td>
-                                <td class="text-right"><strong>{{ number_format($r['output']) }}</strong></td>
-                                <td class="text-right"><strong class="op-z-{{ $r['zone'] }}">{{ $pctTxt($r['pct']) }}</strong></td>
-                                <td>@if($r['zone'])<span class="op-zone op-zone-{{ $r['zone'] }}">{{ \ME\MerchandisingSfl\Services\OperatorProduction::ZONES[$r['zone']] }}</span>@else<span class="text-muted">no target</span>@endif</td>
+                                <td rowspan="3" class="text-right"><strong class="op-z-{{ $r['zone'] }}">{{ $pctTxt($r['pct']) }}</strong></td>
+                                <td rowspan="3">@if($r['zone'])<span class="op-zone op-zone-{{ $r['zone'] }}">{{ \ME\MerchandisingSfl\Services\OperatorProduction::ZONES[$r['zone']] }}</span>@else<span class="text-muted">no target</span>@endif</td>
                             </tr>
-                        @empty
-                            <tr><td colspan="{{ $oneDay ? 9 : 10 }}" class="text-center text-muted">No operator production in this period.@if($canAdd) <a href="{{ route('msfl.production.operator-production.entry', ['date' => $to->toDateString()]) }}">Make an entry</a>.@endif</td></tr>
-                        @endforelse
-                    </tbody>
+                            <tr><td class="op-st">Production</td><td class="text-right"><strong>{{ number_format($r['output']) }}</strong></td></tr>
+                            <tr><td class="op-st">Alter</td><td class="text-right">{{ number_format($r['alter']) }}</td></tr>
+                        </tbody>
+                    @empty
+                        <tbody><tr><td colspan="{{ $oneDay ? 9 : 10 }}" class="text-center text-muted">No operator production in this period.@if($canAdd) <a href="{{ route('msfl.production.operator-production.entry', ['date' => $to->toDateString()]) }}">Make an entry</a>.@endif</td></tr></tbody>
+                    @endforelse
                     @if($rows->isNotEmpty())
                         @php $tTarget = $rows->sum('target'); $tOut = $rows->filter(fn ($r) => $r['target'])->sum('output'); @endphp
                         <tfoot>
                             <tr class="op-total">
-                                <th colspan="{{ $oneDay ? 5 : 6 }}" class="text-right">Total</th>
-                                <th class="text-right">{{ number_format($tTarget) }}</th>
-                                <th class="text-right">{{ number_format($rows->sum('output')) }}</th>
-                                <th class="text-right">{{ $pctTxt($tTarget ? round($tOut / $tTarget * 100, 1) : null) }}</th>
-                                <th></th>
+                                <th rowspan="3" colspan="{{ $oneDay ? 5 : 6 }}" class="text-right">Total</th>
+                                <th>Target</th><th class="text-right">{{ number_format($tTarget) }}</th>
+                                <th rowspan="3" class="text-right">{{ $pctTxt($tTarget ? round($tOut / $tTarget * 100, 1) : null) }}</th>
+                                <th rowspan="3"></th>
                             </tr>
+                            <tr class="op-total"><th>Production</th><th class="text-right">{{ number_format($rows->sum('output')) }}</th></tr>
+                            <tr class="op-total"><th>Alter</th><th class="text-right">{{ number_format($rows->sum('alter')) }}</th></tr>
                         </tfoot>
                     @endif
                 </table>
             </div>
             <p class="small text-muted mb-0">
-                Target is typed by IE on the Entry page and carried to the next days until changed. Output = the pieces of the day (or the hours added up).
-                Achv. % = output ÷ target × 100 @unless($oneDay)(days with a target, added up)@endunless. Click a row to see the operator's card.
+                Target is typed by IE on the Entry page and carried to the next days until changed. Production = the pieces of the day (or the hours added up); Alter = the day's altered pieces.
+                Achv. % = production ÷ target × 100 @unless($oneDay)(days with a target, added up)@endunless. Click a row to see the operator's card.
             </p>
         </div>
     </div>
