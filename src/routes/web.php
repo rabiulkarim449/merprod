@@ -235,6 +235,7 @@ Route::middleware($route['middleware'] ?? ['web', 'auth'])
             Route::prefix('{stage}')->whereIn('stage', array_keys(ProductionFlow::STAGES))->name('entries.')->group(function () {
                 Route::get('/', [EntryController::class, 'index'])->name('index');
                 Route::get('create', [EntryController::class, 'create'])->name('create');
+                Route::get('po/{orderPo}', [EntryController::class, 'po'])->whereNumber('orderPo')->name('po');
                 Route::post('/', [EntryController::class, 'store'])->name('store');
                 Route::get('{entry}/edit', [EntryController::class, 'edit'])->whereNumber('entry')->name('edit');
                 Route::put('{entry}', [EntryController::class, 'update'])->whereNumber('entry')->name('update');

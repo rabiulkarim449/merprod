@@ -30,18 +30,98 @@ class EntryController extends Controller
     {
         $this->authorize('msfl_prod_entry.list');
 
-        $entries = Entry::query()->where('stage', $stage)
-            ->with(['orderPo.order.buyer', 'orderPo.style', 'orderPo.color', 'size', 'line.floorLine', 'defects', 'creator'])
-            ->when($request->filled('order_po_id'), fn ($q) => $q->where('order_po_id', $request->order_po_id))
-            ->when($request->filled('from'), fn ($q) => $q->whereDate('entry_date', '>=', $request->from))
-            ->when($request->filled('to'), fn ($q) => $q->whereDate('entry_date', '<=', $request->to))
-            ->latest('entry_date')->latest('id')->paginate($this->perPage(25))->withQueryString();
+        // Sewing keeps its entry-by-entry list (it has its own board).
+        if ($stage === 'sewing') {
+            $entries = $this->entryQuery($request, $stage)
+                ->with(['orderPo.order.buyer', 'orderPo.style', 'orderPo.color', 'size', 'line.floorLine', 'defects', 'creator'])
+                ->latest('entry_date')->latest('id')->paginate($this->perPage(25))->withQueryString();
 
-        return view('merchandising-sfl::admin.production.entries.index', [
+            return view('merchandising-sfl::admin.production.entries.index', [
+                'stage' => $stage,
+                'entries' => $entries,
+                'pos' => Lookups::productionPos(),
+            ]);
+        }
+
+        // Other stages: one row per PO line (Order / PO · Style · Color) like Cutting — the sizes and dates on its page.
+        // In / Pass / Rework / Reject add up the stage's production entries (QC / Rework entries are on the PO page).
+        $sum = fn (string $col) => "SUM(CASE WHEN kind = 'production' THEN {$col} ELSE 0 END)";
+        $groups = $this->entryQuery($request, $stage)
+            ->selectRaw("order_po_id, {$sum('input_qty')} AS in_qty, {$sum('pass_qty')} AS pass_qty, {$sum('rework_qty')} AS rework_qty, {$sum('reject_qty')} AS reject_qty,
+                MIN(entry_date) AS first_date, MAX(entry_date) AS last_date, COUNT(*) AS entries")
+            ->groupBy('order_po_id')->orderByDesc('last_date')->orderByDesc('order_po_id')
+            ->paginate($this->perPage(25))->withQueryString();
+        $poModels = OrderPo::query()->with(['order.buyer', 'style', 'color'])->whereIn('id', $groups->pluck('order_po_id'))->get()->keyBy('id');
+
+        return view('merchandising-sfl::admin.production.entries.grouped', [
             'stage' => $stage,
-            'entries' => $entries,
+            'groups' => $groups,
+            'poModels' => $poModels,
             'pos' => Lookups::productionPos(),
         ]);
+    }
+
+    /** One PO line's entries of a stage (opened from the list): date × size, then the entries to edit / delete. */
+    public function po(Request $request, string $stage, OrderPo $orderPo): View
+    {
+        $this->authorize('msfl_prod_entry.list');
+        abort_if($stage === 'sewing', 404);
+
+        $orderPo->load(['order.buyer', 'style', 'color', 'sizes.size']);
+        $entries = $this->entryQuery($request, $stage)->where('order_po_id', $orderPo->id)
+            ->with(['size', 'line.floorLine', 'defects', 'creator', 'orderPo.order.buyer', 'orderPo.style', 'orderPo.color'])
+            ->orderBy('entry_date')->orderBy('id')->get();
+
+        // Size columns: the PO's sizes in display order, then any other size entered; null size = "All".
+        $sizes = Size::displaySort($orderPo->sizes->pluck('size')->filter()->merge($entries->pluck('size')->filter())->unique('id'))->values();
+        $cols = $sizes->pluck('name', 'id')->all();
+        if ($entries->contains(fn ($e) => $e->size_id === null)) {
+            $cols[0] = 'All';
+        }
+
+        // Rows: date · kind · part, one line per figure that has pieces (In / Pass / Rework / Reject).
+        $figures = ['input_qty' => 'In', 'pass_qty' => 'Pass', 'rework_qty' => 'Rework', 'reject_qty' => 'Reject'];
+        $rows = [];
+        $totals = [];
+        foreach ($entries->groupBy(fn ($e) => $e->entry_date->toDateString() . '|' . $e->kind . '|' . $e->part_name) as $group) {
+            $first = $group->first();
+            foreach ($figures as $col => $label) {
+                $bySize = [];
+                foreach ($group as $e) {
+                    if ($e->{$col}) {
+                        $bySize[(int) $e->size_id] = ($bySize[(int) $e->size_id] ?? 0) + (int) $e->{$col};
+                    }
+                }
+                if (! $bySize) {
+                    continue;
+                }
+                $rows[] = ['date' => $first->entry_date, 'kind' => $first->kind, 'part' => $first->part_name, 'figure' => $label, 'sizes' => $bySize, 'total' => array_sum($bySize)];
+                if ($first->kind === 'production') {
+                    foreach ($bySize as $sz => $q) {
+                        $totals[$label][$sz] = ($totals[$label][$sz] ?? 0) + $q;
+                    }
+                }
+            }
+        }
+
+        return view('merchandising-sfl::admin.production.entries.po', [
+            'stage' => $stage,
+            'po' => $orderPo,
+            'entries' => $entries,
+            'cols' => $cols,
+            'rows' => $rows,
+            'totals' => $totals,
+            'split' => in_array($stage, ProductionFlow::SPLIT_STAGES, true),
+        ]);
+    }
+
+    /** The list filters: PO line, From – To. */
+    private function entryQuery(Request $request, string $stage)
+    {
+        return Entry::query()->where('stage', $stage)
+            ->when($request->filled('order_po_id'), fn ($q) => $q->where('order_po_id', $request->order_po_id))
+            ->when($request->filled('from'), fn ($q) => $q->whereDate('entry_date', '>=', $request->from))
+            ->when($request->filled('to'), fn ($q) => $q->whereDate('entry_date', '<=', $request->to));
     }
 
     public function create(Request $request, string $stage): View
