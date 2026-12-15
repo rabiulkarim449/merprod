@@ -83,7 +83,9 @@
                             <tr>
                                 <td rowspan="3">{{ $i + 1 }}</td>
                                 <td rowspan="3">{{ $r['line'] ?? '—' }}</td>
-                                <td rowspan="3">{{ $r['name'] }}</td>
+                                <td rowspan="3">{{ $r['name'] }}
+                                    <a href="{{ route('msfl.production.operator-production.operator', ['key' => $r['id'], 'from' => $from->toDateString(), 'to' => $to->toDateString()]) }}" target="_blank" class="op-hist ml-1" title="Day-wise production of this operator (opens in a new tab)"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+                                </td>
                                 <td rowspan="3"><strong>{{ $r['code'] }}</strong></td>
                                 <td rowspan="3">{{ $r['position'] ?? '—' }}</td>
                                 @unless($oneDay)<td rowspan="3" class="text-right">{{ $r['days'] }}</td>@endunless
@@ -115,7 +117,7 @@
             </div>
             <p class="small text-muted mb-0">
                 Target is typed by IE on the Entry page and carried to the next days until changed. Production = the pieces of the day (or the hours added up); Alter = the day's altered pieces.
-                Achv. % = (production − alter) ÷ target × 100 @unless($oneDay)(days with a target, added up)@endunless. Click a row to see the operator's card.
+                Achv. % = (production − alter) ÷ target × 100 @unless($oneDay)(days with a target, added up)@endunless. Click a row to see the operator's card; <i class="fa-solid fa-arrow-up-right-from-square"></i> next to the name opens the operator's day-wise production.
             </p>
         </div>
     </div>
@@ -215,7 +217,8 @@
         var rows = @json($cardRows);
         var period = @json($oneDay ? 'Target' : 'Target (' . $period . ')');
         document.querySelectorAll('.op-row').forEach(function (tr) {
-            tr.addEventListener('click', function () {
+            tr.addEventListener('click', function (e) {
+                if (e.target.closest('.op-hist')) return; // the link opens the operator's day-wise page
                 document.getElementById('opCardBox').innerHTML = opCard(rows[+tr.dataset.card], { title: @json('Performance of Operator (' . $period . ')'), targetLabel: period });
                 $('#opCardModal').modal('show');
             });

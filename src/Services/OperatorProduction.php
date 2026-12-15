@@ -413,6 +413,45 @@ class OperatorProduction
             ->sortBy([['line', 'asc'], ['code_sort', 'asc']])->values();
     }
 
+    /**
+     * One operator's days over $from … $to — only the days worked (with Production), each with its own
+     * line / process / target / production / alter / % / zone, and the total of the period.
+     * Returns [rows, total]; total % counts the days with a target, like the report.
+     */
+    public function history(int $key, Carbon $from, Carbon $to, ?array $settings = null): array
+    {
+        $settings ??= $this->settings();
+        $days = OperatorOutput::query()->with('line')->where('employee_id', $key)->where('removed', false)->whereNotNull('output')
+            ->whereDate('entry_date', '>=', $from)->whereDate('entry_date', '<=', $to)->orderBy('entry_date')->get();
+        $rows = $days->map(function (OperatorOutput $d) use ($settings) {
+            $alter = (int) $d->alter_qty;
+            $pct = $d->target ? self::pct((int) $d->target, max(0, (int) $d->output - $alter)) : null;
+
+            return [
+                'date' => $d->entry_date,
+                'line' => $d->line?->code ?: $d->line?->name,
+                'position' => $d->position,
+                'target' => $d->target,
+                'output' => (int) $d->output,
+                'alter' => $alter,
+                'pct' => $pct,
+                'zone' => self::zone($pct, $settings),
+            ];
+        })->values();
+        $withTarget = $rows->filter(fn ($r) => $r['target']);
+        $target = (int) $withTarget->sum('target');
+        $pct = $target ? self::pct($target, max(0, (int) $withTarget->sum('output') - (int) $withTarget->sum('alter'))) : null;
+
+        return [$rows, [
+            'days' => $rows->count(),
+            'target' => $target ?: null,
+            'output' => (int) $rows->sum('output'),
+            'alter' => (int) $rows->sum('alter'),
+            'pct' => $pct,
+            'zone' => self::zone($pct, $settings),
+        ]];
+    }
+
     /** The day the slideshow shows: today, or the last day with entries before today. */
     public function slideDay(array $settings): ?Carbon
     {

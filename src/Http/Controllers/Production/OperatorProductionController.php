@@ -75,6 +75,33 @@ class OperatorProductionController extends Controller
         ]);
     }
 
+    /** One operator's day-wise production (link next to the name on the report): page, or its print. */
+    public function operator(Request $request, int $key): View|RedirectResponse
+    {
+        return $this->operatorView($request, $key, false);
+    }
+
+    public function operatorPrint(Request $request, int $key): View|RedirectResponse
+    {
+        return $this->operatorView($request, $key, true);
+    }
+
+    private function operatorView(Request $request, int $key, bool $print): View|RedirectResponse
+    {
+        $this->authorize(self::P . 'list');
+        // A "New" operator linked to HR since: their days are under the employee now.
+        if ($key < 0 && ($hr = NewOperator::query()->whereKey(-$key)->value('linked_employee_id'))) {
+            return redirect()->route('msfl.production.operator-production.operator' . ($print ? '.print' : ''), ['key' => $hr] + $request->only('from', 'to'));
+        }
+        $operator = $this->op->employees([$key])->first();
+        abort_unless($operator, 404);
+        $settings = $this->op->settings();
+        [$from, $to] = $this->range($request);
+        [$rows, $total] = $this->op->history($key, $from, $to, $settings);
+
+        return view('merchandising-sfl::admin.production.operator.' . ($print ? 'operator-print' : 'operator'), compact('operator', 'from', 'to', 'rows', 'total', 'settings'));
+    }
+
     public function entry(Request $request): View
     {
         $this->authorize(self::P . 'add');

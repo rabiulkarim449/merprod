@@ -206,6 +206,8 @@ Route::middleware($route['middleware'] ?? ['web', 'auth'])
             Route::prefix('operator-production')->name('operator-production.')->controller(\ME\MerchandisingSfl\Http\Controllers\Production\OperatorProductionController::class)->group(function () {
                 Route::get('/', 'index')->name('index');
                 Route::get('print', 'print')->name('print');
+                Route::get('operator/{key}', 'operator')->where('key', '-?[0-9]+')->name('operator');
+                Route::get('operator/{key}/print', 'operatorPrint')->where('key', '-?[0-9]+')->name('operator.print');
                 Route::get('entry', 'entry')->name('entry');
                 Route::post('entry', 'store')->name('store');
                 Route::get('employees', 'employees')->name('employees');

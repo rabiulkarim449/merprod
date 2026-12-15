@@ -3,6 +3,8 @@
     .op-table .op-row:hover td { background: #f1f6fb; }
     .op-table td { vertical-align: middle; }
     .op-table tbody.op-grp { border-top: 2px solid #94a3b8; }
+    .op-table .op-hist { color: #2563eb; font-size: 12px; }
+    .op-table .op-hist:hover { color: #1d4ed8; }
     .op-table .op-st { font-size: 12px; color: #475569; white-space: nowrap; }
     .op-thumb { width: 36px; height: 42px; object-fit: cover; border-radius: 4px; border: 1px solid #d5dee6; display: inline-block; }
     .op-thumb-none { display: inline-flex; align-items: center; justify-content: center; background: #e8edf2; color: #52606d; font-weight: 800; }
