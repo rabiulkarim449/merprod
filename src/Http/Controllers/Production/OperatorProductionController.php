@@ -93,7 +93,7 @@ class OperatorProductionController extends Controller
         if ($key < 0 && ($hr = NewOperator::query()->whereKey(-$key)->value('linked_employee_id'))) {
             return redirect()->route('msfl.production.operator-production.operator' . ($print ? '.print' : ''), ['key' => $hr] + $request->only('from', 'to'));
         }
-        $operator = $this->op->employees([$key])->first();
+        $operator = $this->op->employees([$key], true)->first();
         abort_unless($operator, 404);
         $settings = $this->op->settings();
         [$from, $to] = $this->range($request);

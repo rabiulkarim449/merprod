@@ -384,7 +384,7 @@ class OperatorProduction
         if ($rows->isEmpty()) {
             return collect();
         }
-        $employees = $this->employees($rows->keys()->all())->keyBy('id');
+        $employees = $this->employees($rows->keys()->all(), true)->keyBy('id');
 
         return $rows->map(function (Collection $days, $empId) use ($employees, $settings) {
             $last = $days->last();
@@ -486,9 +486,12 @@ class OperatorProduction
     /**
      * Operators as plain arrays: id (key), code (card ID), name, designation, photo URL (null = none), is_new.
      * Negative ids are operators not in HR yet: code "New".
+     * $withDeleted (report / operator page): an employee deleted from HR since shows like one not in HR — ID "New"
+     * and the name they had (Data Change Log), so the days they worked still show who it was. Not on the Entry page.
      */
-    public function employees(array $ids): Collection
+    public function employees(array $ids, bool $withDeleted = false): Collection
     {
+        $all = $ids;
         $ids = array_map('intval', $ids);
         $newIds = array_map(fn ($k) => -$k, array_filter($ids, fn ($k) => $k < 0));
         $ids = array_filter($ids, fn ($k) => $k > 0);
@@ -523,7 +526,47 @@ class OperatorProduction
             'floor_line' => $e->floor_line_id,
             'photo' => $photos[$e->id] ?? null,
             'is_new' => false,
-        ])->merge($new)->values();
+        ])->merge($new)->values()
+            ->when($withDeleted, fn ($found) => $found->merge($this->deletedEmployees(array_diff(array_filter(array_map('intval', $all), fn ($k) => $k > 0), $found->pluck('id')->all()))))
+            ->values();
+    }
+
+    /**
+     * HR employees deleted since (not in hr_employees): shown like an operator not in HR — ID "New" — with the
+     * name they had, from their last "delete" line in the Data Change Log (activity_logs); "—" when there is none.
+     */
+    private function deletedEmployees(array $ids): Collection
+    {
+        if (! $ids) {
+            return collect();
+        }
+        $old = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('activity_logs')) {
+            DB::table('activity_logs')->where('event', 'delete')->where('loggable_type', 'like', '%\\\\HrEmployee')
+                ->whereIn('loggable_id', array_values($ids))->orderBy('id')->get(['loggable_id', 'data'])
+                ->each(function ($l) use (&$old) {
+                    $data = (array) (json_decode((string) $l->data, true)['old'] ?? []);
+                    if ($data) {
+                        $old[(int) $l->loggable_id] = $data; // the latest delete wins
+                    }
+                });
+        }
+
+        return collect(array_values($ids))->map(function ($id) use ($old) {
+            $name = (string) ($old[$id]['name'] ?? '') ?: '—';
+
+            return [
+                'id' => (int) $id,
+                'code' => 'New',
+                'code_sort' => 'zzzz' . mb_strtolower($name),
+                'name' => $name,
+                'designation' => null,
+                'floor_line' => null,
+                'photo' => null,
+                'is_new' => true,
+                'deleted' => true,
+            ];
+        })->values();
     }
 
     /** employee id => photo URL (HR profile picture). */
