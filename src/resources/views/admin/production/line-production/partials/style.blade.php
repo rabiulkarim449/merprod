@@ -19,7 +19,23 @@
     .lp-table tfoot th, .lp-table tfoot td { background: #fff; font-weight: 800; }
     .lp-table tfoot .lp-num { font-size: 20px; }
     .lp-table tr.lp-idle td, .lp-table tr.lp-idle th { color: #8a939c; }
+    .lp-table .lp-line small { display: block; font-size: 11px; font-weight: 600; color: #6b7280; }
     .lp-table .lp-remarks { font-size: 13px; }
+    .lp-table .lp-remark-day { font-size: 12px; line-height: 1.25; }
+    .lp-meta small { font-weight: 600; color: #52606d; }
+    /* Day-wise (a date range): rows = days, columns = lines; each cell output / target and % in its zone colour. */
+    .lp-days-title { font-weight: 800; font-size: 15px; margin: 18px 0 4px; color: #173449; }
+    .lp-days { width: 100%; border-collapse: collapse; font-family: Arial, sans-serif; font-size: 12px; }
+    .lp-days th, .lp-days td { border: 1px solid #444; padding: 3px 5px; text-align: center; white-space: nowrap; }
+    .lp-days thead th { background: #d9e1f2; font-size: 12.5px; }
+    .lp-days tbody th { text-align: left; background: #f6f8fa; }
+    .lp-days td .lp-q { display: block; font-size: 11px; color: #333; }
+    .lp-days td .lp-p { font-weight: 800; font-size: 13px; }
+    .lp-days td.lp-zone-green { background: #dcfce7; } .lp-days td.lp-zone-green .lp-p { color: #15803d; }
+    .lp-days td.lp-zone-yellow { background: #fef9c3; } .lp-days td.lp-zone-yellow .lp-p { color: #854d0e; }
+    .lp-days td.lp-zone-red { background: #fee2e2; } .lp-days td.lp-zone-red .lp-p { color: #b91c1c; }
+    .lp-days tfoot th, .lp-days tfoot td { font-weight: 800; background: #eef2f6; }
+    #lpFull.lp-fs-on .lp-days-wrap { display: none; }
     .lp-table .lp-input { width: 100%; border: 1px dashed #c3ccd5; background: #fffdf5; font-size: 13px; resize: vertical; padding: 2px 4px; }
     .lp-table .lp-input:focus { outline: 1px solid #0066ff; background: #fff; }
     .lp-table .lp-remarks-text { display: none; }
@@ -56,6 +72,7 @@
         .lp-table .lp-zone { font-size: 13px; }
         .lp-table .lp-photo { height: 86px; }
         .lp-table .lp-photo img { height: 80px; }
-        .lp-table tr { page-break-inside: avoid; }
+        .lp-table tr, .lp-days tr { page-break-inside: avoid; }
+        .lp-days, .lp-days * { -webkit-print-color-adjust: exact; print-color-adjust: exact; font-size: 9.5px; }
     }
 </style>

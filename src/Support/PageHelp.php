@@ -354,7 +354,7 @@ class PageHelp
                 'steps' => [
                     'HR floor-line বেছে Operators, Helpers, Working Minutes / Day (OT সহ) আর Efficiency % দিন।',
                     'মেশিন সংখ্যা Inventory-র মেশিন থেকে আসে (যে মেশিনের line = এই line-এর নাম)।',
-                    '<strong>Line Chief</strong> আর <strong>Supervisor</strong>: ID / নাম লিখে HR employee বেছে নিন — নাম আর ছবি HR থেকে আসে (Hourly Sewing Dashboard, Daily Line Wise Performance-এ দেখায়)। আগে হাতে লেখা নাম থাকলে নিচে হলুদ লেখায় দেখায় — employee বেছে Update করুন।',
+                    '<strong>Line Chief</strong> আর <strong>Supervisor</strong>: ID / নাম লিখে HR employee বেছে নিন — নাম আর ছবি HR থেকে আসে (Hourly Sewing Dashboard, Line Wise Production-এ দেখায়)। আগে হাতে লেখা নাম থাকলে নিচে হলুদ লেখায় দেখায় — employee বেছে Update করুন।',
                 ],
                 'example' => 'ধরুন Line 2: 30 operator × 600 মিনিট × 60% ÷ SMV 22 ≈ দিনে 490 pcs।',
                 'before' => 'HR floor-lines / Inventory machines',
@@ -696,13 +696,14 @@ class PageHelp
                 'before' => 'Sewing board (Hourly Output)',
                 'after' => '—',
             ],
-            'production.line-performance' => [
-                'title' => 'Daily Line Wise Performance',
-                'what' => 'Floor monitor-এর জন্য ছোট summary: প্রতি line এক সারিতে — Line Chief ও Supervisor (নাম + ছবি, Line Setup-এ বাছা HR employee), <strong>Target</strong>, <strong>Achievement</strong>, <strong>Achv %</strong>, <strong>Performance</strong> (OK / Not OK / Not Acceptable), <strong>Zone</strong> (Green / Yellow / Red) আর <strong>Remarks</strong>।',
+            'production.line-production' => [
+                'title' => 'Line Wise Production',
+                'what' => 'প্রতি line এক সারিতে — আজকের (default) বা যেকোনো সময়ের (১৫ দিন, মাস…) হিসাব, floor monitor-এও দেখানো যায় — Line Chief ও Supervisor (নাম + ছবি, Line Setup-এ বাছা HR employee), <strong>Target</strong>, <strong>Achievement</strong>, <strong>Achv %</strong>, <strong>Performance</strong> (OK / Not OK / Not Acceptable), <strong>Zone</strong> (Green / Yellow / Red) আর <strong>Remarks</strong>।',
                 'steps' => [
-                    'তারিখ, line আর <strong>Hour From – To</strong> (default 8 am – 5 pm) বেছে <strong>Filter</strong>।',
+                    '<strong>Date From – To</strong> (default আজ – আজ; <strong>Range</strong> থেকে 7 / 15 দিন, এই মাস, গত মাস), line আর <strong>Hour From – To</strong> (default 8 am – 5 pm) বেছে <strong>Filter</strong>।',
+                    'কয়েক দিন বাছলে প্রতি line-এর মোট Target / Achievement / % / Zone, আর নিচে <strong>Day-wise</strong> table — প্রতিদিন কোন line কত % (রঙ = zone)।',
                     'Target ও Achievement = Hourly Sewing Dashboard-এর ওই ঘণ্টাগুলোর Target আর Good output যোগফল (একই line-এ কয়েকটা PO চললে target একবারই ধরা হয়)।',
-                    '<strong>Remarks</strong> লিখে <strong>Save Remarks</strong>। <strong>Full Screen</strong> চাপলে monitor-এ শুধু table দেখায়, আজকের তারিখে ৫ মিনিট পরপর নিজে refresh হয়।',
+                    '<strong>Remarks</strong> (এক দিনের জন্য — From আর To একই তারিখ) লিখে <strong>Save Remarks</strong>; কয়েক দিনের হিসাবে প্রতিদিনের remarks তারিখসহ দেখায়। <strong>Full Screen</strong> চাপলে monitor-এ শুধু table দেখায়, আজকের তারিখে ৫ মিনিট পরপর নিজে refresh হয়।',
                     '<strong>Settings</strong>: কত % থেকে OK / Green আর কত % থেকে Not OK / Yellow (default 100 আর 90); তার নিচে Not Acceptable / Red।',
                 ],
                 'example' => 'Line 1: Target 304, Achievement 290 → 95% → Not OK, Yellow। Line 2: 960 / 312 → 33% → Not Acceptable, Red।',

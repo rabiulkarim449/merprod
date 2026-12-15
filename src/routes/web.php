@@ -196,11 +196,11 @@ Route::middleware($route['middleware'] ?? ['web', 'auth'])
             Route::post('sewing/hourly-board', [\ME\MerchandisingSfl\Http\Controllers\Production\HourlyDashboardController::class, 'save'])->name('hourly-board.save');
             Route::get('sewing/hourly-board/print', [\ME\MerchandisingSfl\Http\Controllers\Production\HourlyDashboardController::class, 'print'])->name('hourly-board.print')->middleware(HideBuyers::class);
 
-            // Daily Line Wise Performance: one row per line for the floor monitor (Remarks typed, limits in Settings).
-            Route::get('sewing/line-performance', [\ME\MerchandisingSfl\Http\Controllers\Production\LinePerformanceController::class, 'index'])->name('line-performance.index');
-            Route::post('sewing/line-performance', [\ME\MerchandisingSfl\Http\Controllers\Production\LinePerformanceController::class, 'save'])->name('line-performance.save');
-            Route::get('sewing/line-performance/print', [\ME\MerchandisingSfl\Http\Controllers\Production\LinePerformanceController::class, 'print'])->name('line-performance.print');
-            Route::post('sewing/line-performance/settings', [\ME\MerchandisingSfl\Http\Controllers\Production\LinePerformanceController::class, 'settings'])->name('line-performance.settings');
+            // Line Wise Production: one row per line for the floor monitor (Remarks typed, limits in Settings).
+            Route::get('sewing/line-production', [\ME\MerchandisingSfl\Http\Controllers\Production\LineProductionController::class, 'index'])->name('line-production.index');
+            Route::post('sewing/line-production', [\ME\MerchandisingSfl\Http\Controllers\Production\LineProductionController::class, 'save'])->name('line-production.save');
+            Route::get('sewing/line-production/print', [\ME\MerchandisingSfl\Http\Controllers\Production\LineProductionController::class, 'print'])->name('line-production.print');
+            Route::post('sewing/line-production/settings', [\ME\MerchandisingSfl\Http\Controllers\Production\LineProductionController::class, 'settings'])->name('line-production.settings');
 
             // Operator Production: pieces per operator per day, report, card and full-screen slideshow.
             Route::prefix('operator-production')->name('operator-production.')->controller(\ME\MerchandisingSfl\Http\Controllers\Production\OperatorProductionController::class)->group(function () {

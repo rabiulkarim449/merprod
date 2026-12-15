@@ -1,10 +1,14 @@
-{{-- props: rows, total, date, from, to, hourOptions, canEdit --}}
+{{-- props: rows, total, fromDate, toDate, oneDay, from, to, hourOptions, canEdit --}}
 @php
-    $levels = \ME\MerchandisingSfl\Services\LinePerformance::LEVELS;
+    $levels = \ME\MerchandisingSfl\Services\LineProduction::LEVELS;
+    $canType = $canEdit && $oneDay;
     $hourText = ($hourOptions[0][$from] ?? $from) . ' to ' . ($hourOptions[1][$to] ?? $to);
     $num = fn ($v) => $v === null ? '' : number_format($v);
 @endphp
-<div class="lp-meta"><span>Date: {{ $date->format('d M Y') }}</span><span>Hour: {{ $hourText }}</span></div>
+<div class="lp-meta">
+    <span>Date: {{ $fromDate->format('d M Y') }}@unless($oneDay) to {{ $toDate->format('d M Y') }} <small>({{ $fromDate->diffInDays($toDate) + 1 }} days)</small>@endunless</span>
+    <span>Hour: {{ $hourText }}@unless($oneDay) <small>(each day)</small>@endunless</span>
+</div>
 <table class="lp-table">
     <colgroup>
         <col style="width:8%"><col style="width:13%"><col class="lp-col-photo" style="width:9%"><col style="width:13%"><col class="lp-col-photo" style="width:9%">
@@ -20,7 +24,7 @@
         @forelse($rows as $r)
             @php $lv = $r['level'] ? $levels[$r['level']] : null; @endphp
             <tr class="{{ $r['idle'] ? 'lp-idle' : '' }}">
-                <th class="lp-line">{{ $r['line']->code ?: $r['line']->name }}</th>
+                <th class="lp-line">{{ $r['line']->code ?: $r['line']->name }}@if(! $oneDay && $r['days'])<small>{{ $r['days'] }} day{{ $r['days'] > 1 ? 's' : '' }}</small>@endif</th>
                 @foreach(['chief', 'supervisor'] as $role)
                     @php $p = $r[$role]; @endphp
                     <td class="lp-name">{{ $p['name'] ?? '' }}@if(! empty($p['code']))<small>{{ $p['code'] }}</small>@endif</td>
@@ -38,11 +42,14 @@
                 <td class="lp-perf">{{ $lv[0] ?? ($r['idle'] ? 'No production' : '') }}</td>
                 <td class="lp-zone {{ $lv ? 'lp-zone-' . $lv[1] : '' }}">{{ $lv ? strtoupper($lv[2]) : '' }}</td>
                 <td class="lp-remarks">
-                    @if($canEdit)
-                        <textarea name="remarks[{{ $r['line']->id }}]" rows="2" maxlength="255" class="lp-input">{{ old('remarks.' . $r['line']->id, $r['remarks']) }}</textarea>
-                        <span class="lp-remarks-text">{{ $r['remarks'] }}</span>
+                    @php $typed = $r['remarks']; @endphp
+                    @if($canType)
+                        <textarea name="remarks[{{ $r['line']->id }}]" rows="2" maxlength="255" class="lp-input">{{ old('remarks.' . $r['line']->id, reset($typed) ?: '') }}</textarea>
+                        <span class="lp-remarks-text">{{ reset($typed) ?: '' }}</span>
+                    @elseif($oneDay)
+                        {{ reset($typed) ?: '' }}
                     @else
-                        {{ $r['remarks'] }}
+                        @foreach($typed as $day => $text)<div class="lp-remark-day"><b>{{ \Carbon\Carbon::parse($day)->format('d M') }}:</b> {{ $text }}</div>@endforeach
                     @endif
                 </td>
             </tr>
