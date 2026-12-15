@@ -101,7 +101,8 @@
                                         <td data-namecell>
                                             <span data-nm>{{ $r['name'] }}</span>
                                             <button type="button" class="btn btn-sm btn-outline-secondary op-mini" data-change title="Change the operator of this row (the new one stays here from this day)">&#8644;</button>
-                                            @if($r['is_new'] && $canEdit)<button type="button" class="btn btn-sm btn-outline-primary op-mini" data-link data-new="{{ $r['id'] }}" data-label="{{ $r['name'] }}" title="Entered in HR now? Pick the employee — all the days move there">Link to HR</button>@endif
+                                            @if($r['is_new'] && empty($r['deleted']) && $canEdit)<button type="button" class="btn btn-sm btn-outline-primary op-mini" data-link data-new="{{ $r['id'] }}" data-label="{{ $r['name'] }}" title="Entered in HR now? Pick the employee — all the days move there">Link to HR</button>@endif
+                                            @if(! empty($r['deleted']))<span class="op-was" data-del-note>deleted from HR — press &#8644; to pick who it is or type the name</span>@endif
                                             @if($r['other_line'])<br><small class="text-danger">saved on {{ $r['other_line'] }} — saving moves it here</small>@endif
                                         </td>
                                         @if($all)
@@ -390,6 +391,8 @@
                 cell.querySelector('[data-nm]').textContent = e.name;
                 var link = cell.querySelector('[data-link]');
                 if (link) link.remove();
+                var delNote = cell.querySelector('[data-del-note]');
+                if (delNote) delNote.remove();
                 dirty = true;
                 done();
             } });

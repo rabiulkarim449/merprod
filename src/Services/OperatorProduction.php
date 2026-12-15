@@ -143,7 +143,8 @@ class OperatorProduction
             return collect();
         }
 
-        $employees = $this->employees($ids->all());
+        // Employees deleted from HR since come too (ID "New", their old name): ⇄ puts the right person on their days.
+        $employees = $this->employees($ids->all(), true);
         $today = OperatorOutput::query()->with('line.floorLine')->where('removed', false)->whereDate('entry_date', $date)->whereIn('employee_id', $ids)->get()->keyBy('employee_id');
         $carry = $this->carried($date, $ids->all());
         $hrLines = Line::query()->whereNotNull('hr_floor_line_id')->pluck('id', 'hr_floor_line_id');
@@ -209,6 +210,9 @@ class OperatorProduction
         $ids = array_map('intval', array_keys($rows));
         $valid = DB::table('hr_employees')->whereIn('id', $ids ?: [0])->pluck('id')->map(fn ($id) => (int) $id)
             ->merge(NewOperator::query()->whereNull('linked_employee_id')->whereIn('id', array_map(fn ($k) => -$k, array_filter($ids, fn ($k) => $k < 0)) ?: [0])->pluck('id')->map(fn ($id) => -(int) $id))
+            // Deleted from HR since, with days entered: still saved / changed with ⇄.
+            ->merge(OperatorOutput::query()->whereIn('employee_id', array_filter($ids, fn ($k) => $k > 0) ?: [0])
+                ->whereNotIn('employee_id', DB::table('hr_employees')->select('id'))->distinct()->pluck('employee_id')->map(fn ($id) => (int) $id))
             ->flip();
         $existing = OperatorOutput::query()->whereDate('entry_date', $date)->whereIn('employee_id', $ids ?: [0])->get()->keyBy('employee_id');
         $codes = DB::table('hr_employees')->whereIn('id', $ids ?: [0])->pluck('employee_id', 'id')->all()
