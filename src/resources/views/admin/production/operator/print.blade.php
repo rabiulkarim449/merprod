@@ -60,7 +60,7 @@
             <tbody><tr><td colspan="{{ $oneDay ? 9 : 10 }}" class="text-center">No operator production in this period.</td></tr></tbody>
         @endforelse
         @if($rows->isNotEmpty())
-            @php $tTarget = $rows->sum('target'); $tOut = $rows->filter(fn ($r) => $r['target'])->sum('output'); @endphp
+            @php $tTarget = $rows->sum('target'); $tOut = $rows->sum('good'); @endphp
             <tfoot>
                 <tr>
                     <th rowspan="3" colspan="{{ $oneDay ? 5 : 6 }}" class="text-right">Total</th>

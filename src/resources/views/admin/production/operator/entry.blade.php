@@ -201,7 +201,7 @@
                     </div>
                 @endif
                 <p class="small text-muted mt-2 mb-0">
-                    Write the pieces from the operators' books: the day's <strong>Production</strong>, or switch on <strong>Hourly entry</strong> and fill the hours (any time, as often as needed; Production = the hours added up). <strong>Alter</strong> = the day's altered pieces (one figure a day); it is shown on its own — Achv. % = Production ÷ Target.
+                    Write the pieces from the operators' books: the day's <strong>Production</strong>, or switch on <strong>Hourly entry</strong> and fill the hours (any time, as often as needed; Production = the hours added up). <strong>Alter</strong> = the day's altered pieces (one figure a day); they are not counted as achieved — Achv. % = (Production − Alter) ÷ Target.
                     New operator: <strong>Add Row</strong>, type the ID, name or contact in the row and pick — their last line, process and target come in; add as many rows as needed and <strong>Save</strong> once. After Save they stay on the list.
                     Not in HR yet? Type the name and pick <strong>+ New: …</strong> — the ID shows <strong>New</strong>; once entered in HR press <strong>Link to HR</strong> on the row and all their days move to the employee.
                     Someone else works in the place? <strong>&#8644;</strong> next to the name: pick the operator — Line, Process and Target stay; after <strong>Save</strong> the new one stays in this row from this day until changed again (earlier days are not changed).
@@ -230,9 +230,11 @@
             hours.forEach(function (i) { if (i.value !== '') { any = true; sum += parseInt(i.value, 10) || 0; } });
             if (on && any) { out.value = sum; out.readOnly = true; } else { out.readOnly = false; }
             var t = parseInt(tr.querySelector('[data-target]').value, 10), o = out.value === '' ? null : parseInt(out.value, 10);
+            var alt = parseInt((tr.querySelector('[data-alter]') || {}).value, 10) || 0;
             var pctCell = tr.querySelector('[data-pct]'), zoneCell = tr.querySelector('[data-zone]');
             if (!t || o === null) { pctCell.textContent = ''; zoneCell.innerHTML = ''; return; }
-            var p = Math.round(o / t * 1000) / 10, z = p >= green ? 'green' : (p >= yellow ? 'yellow' : 'red');
+            var p = Math.round(Math.max(0, o - alt) / t * 1000) / 10, // altered pieces are not counted as achieved
+                z = p >= green ? 'green' : (p >= yellow ? 'yellow' : 'red');
             pctCell.innerHTML = '<strong class="op-z-' + z + '">' + p + '%</strong>';
             zoneCell.innerHTML = '<span class="op-zone ' + zones[z][1] + '">' + zones[z][0] + '</span>';
         }

@@ -99,7 +99,7 @@
                         <tbody><tr><td colspan="{{ $oneDay ? 9 : 10 }}" class="text-center text-muted">No operator production in this period.@if($canAdd) <a href="{{ route('msfl.production.operator-production.entry', ['date' => $to->toDateString()]) }}">Make an entry</a>.@endif</td></tr></tbody>
                     @endforelse
                     @if($rows->isNotEmpty())
-                        @php $tTarget = $rows->sum('target'); $tOut = $rows->filter(fn ($r) => $r['target'])->sum('output'); @endphp
+                        @php $tTarget = $rows->sum('target'); $tOut = $rows->sum('good'); @endphp
                         <tfoot>
                             <tr class="op-total">
                                 <th rowspan="3" colspan="{{ $oneDay ? 5 : 6 }}" class="text-right">Total</th>
@@ -115,7 +115,7 @@
             </div>
             <p class="small text-muted mb-0">
                 Target is typed by IE on the Entry page and carried to the next days until changed. Production = the pieces of the day (or the hours added up); Alter = the day's altered pieces.
-                Achv. % = production ÷ target × 100 @unless($oneDay)(days with a target, added up)@endunless. Click a row to see the operator's card.
+                Achv. % = (production − alter) ÷ target × 100 @unless($oneDay)(days with a target, added up)@endunless. Click a row to see the operator's card.
             </p>
         </div>
     </div>

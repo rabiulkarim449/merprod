@@ -16,8 +16,8 @@ use ME\MerchandisingSfl\Models\ReportInput;
  * - Target and position are typed by IE once and carried to the next days until changed:
  *   a day without its own row shows the operator's latest earlier row.
  * - Production (column `output`) is a day total, or hour by hour (then the total is their sum).
- * - Alter = the day's altered pieces (one figure a day), shown on its own: it does not change the %.
- * - Achievement % = production ÷ target × 100; the zone (Green / Yellow / Red) follows the settings.
+ * - Alter = the day's altered pieces (one figure a day); they are not counted as achieved.
+ * - Achievement % = (production − alter) ÷ target × 100; the zone (Green / Yellow / Red) follows the settings.
  * - The full-screen slideshow shows one card per operator for the settings' day (yesterday by default).
  * - Operator key = hr_employees.id, or −msfl_prod_new_operators.id for someone not in HR yet (ID "New").
  *   A row's operator can be changed (⇄): the new one keeps the row from that day on, until changed again.
@@ -279,6 +279,10 @@ class OperatorProduction
             $target = $tgtRaw === '' ? null : min((int) $tgtRaw, 4294967295);
             $alter = $altRaw === '' ? null : min((int) $altRaw, 4294967295);
 
+            if ($output !== null && $alter !== null && $alter > $output) {
+                $errors[] = $label . 'Alter cannot be more than the Production.';
+                continue;
+            }
             if ($output === null && $alter !== null) {
                 $errors[] = $label . 'Alter needs the Production of the day.';
                 continue;
@@ -386,7 +390,8 @@ class OperatorProduction
             $last = $days->last();
             $target = $days->whereNotNull('target')->sum('target');
             $withTarget = $days->whereNotNull('target');
-            $outputOnTarget = (int) $withTarget->sum('output');
+            // Good pieces = production − alter (altered pieces are not counted as achieved).
+            $outputOnTarget = max(0, (int) $withTarget->sum('output') - (int) $withTarget->sum('alter_qty'));
             $output = (int) $days->sum('output');
             $pct = $target ? self::pct((int) $target, $outputOnTarget) : null;
             $e = $employees->get($empId) ?? ['id' => (int) $empId, 'code' => '#' . $empId, 'code_sort' => '', 'name' => '—', 'designation' => null, 'photo' => null, 'floor_line' => null];
@@ -399,6 +404,7 @@ class OperatorProduction
                 'target' => $target ?: null,
                 'output' => $output,
                 'alter' => (int) $days->sum('alter_qty'),
+                'good' => $target ? $outputOnTarget : 0, // production − alter, days with a target (for the totals)
                 'pct' => $pct,
                 'zone' => self::zone($pct, $settings),
                 'hourly' => $days->count() === 1 ? ($last->hourly ?: []) : [],
