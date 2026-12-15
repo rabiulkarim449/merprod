@@ -71,6 +71,19 @@ class ProductionFlow
         };
     }
 
+    /** Column name of a stage's pass on the lists: "Transfer to <the section the pieces go to>". */
+    public static function transferLabel(string $stage): string
+    {
+        return 'Transfer to ' . match ($stage) {
+            'embroidery' => 'Cutting',
+            'washing' => 'Finishing',
+            'finishing' => 'Buyer QC',
+            'final_qc' => 'Packing',
+            'packing' => 'Shipment',
+            default => 'Next',
+        };
+    }
+
     /** Net pieces an entry adds to its stage's pass (QC / rework found take pieces back out). */
     public const NET_PASS_SQL = "CASE WHEN kind = 'qc' THEN -(reject_qty + rework_qty) WHEN kind = 'rework' THEN pass_qty - rework_qty ELSE pass_qty END";
 

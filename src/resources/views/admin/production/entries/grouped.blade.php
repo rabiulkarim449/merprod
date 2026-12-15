@@ -5,6 +5,7 @@
     $label = \ME\MerchandisingSfl\Services\ProductionFlow::label($stage);
     $split = in_array($stage, \ME\MerchandisingSfl\Services\ProductionFlow::SPLIT_STAGES, true);
     $splitNames = $split ? \ME\MerchandisingSfl\Services\ProductionFlow::splitLabels($stage) : [];
+    $passName = \ME\MerchandisingSfl\Services\ProductionFlow::transferLabel($stage);
 @endphp
 
 @section('title')
@@ -54,8 +55,8 @@
                     <thead>
                         <tr>
                             <th>#</th><th>Order / PO</th><th>Buyer</th><th>Style · Color</th>
-                            <th class="text-right">In</th><th class="text-right">Pass</th><th class="text-right">Rework</th><th class="text-right">Reject</th>
-                            @if($split)<th class="text-right" title="In − Pass − Reject">Balance</th>@endif
+                            <th class="text-right">Input</th><th class="text-right">{{ $passName }}</th><th class="text-right">Rework</th><th class="text-right">Reject</th>
+                            @if($split)<th class="text-right" title="Input − {{ $passName }} − Reject">Balance</th>@endif
                             <th>Dates</th>
                             @unless($printMode)<th class="text-right">Actions</th>@endunless
                         </tr>
@@ -88,7 +89,7 @@
                     </tbody>
                 </table>
             </div>
-            <p class="small text-muted mt-2 mb-0">One row per Order / PO · Style · Color (all sizes and dates added up). @if($split)In = {{ $splitNames[0] }}, Pass = {{ $splitNames[1] }}; Balance = In − Pass − Reject. @endif Press <i class="fa-solid fa-eye"></i> or the style to see it size by size and date by date.</p>
+            <p class="small text-muted mt-2 mb-0">One row per Order / PO · Style · Color (all sizes and dates added up). @if($split)Input = {{ $splitNames[0] }}, {{ $passName }} = {{ $splitNames[1] }}; Balance = Input − {{ $passName }} − Reject. @endif Press <i class="fa-solid fa-eye"></i> or the style to see it size by size and date by date.</p>
             {{ $groups->links('pagination::bootstrap-5') }}
         </div>
     </div>
