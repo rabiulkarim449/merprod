@@ -31,7 +31,8 @@ class OrderController extends Controller
         $this->authorize('msfl_order.list');
 
         $orders = Order::query()
-            ->with(['buyer', 'season', 'merchandiser', 'currency'])
+            // pos: the buyer's PO numbers under the Order No (like the Sewing board).
+            ->with(['buyer', 'season', 'merchandiser', 'currency', 'pos' => fn ($q) => $q->select('id', 'order_id', 'po_no')->orderBy('id')])
             ->withCount('pos')
             ->when($request->filled('search'), fn ($q) => $q->where(fn ($q) => $q
                 ->where('order_no', 'like', '%' . $request->search . '%')

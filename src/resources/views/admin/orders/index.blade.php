@@ -68,7 +68,15 @@
                         @forelse($orders as $order)
                             <tr>
                                 <td>{{ $loop->iteration + $orders->firstItem() - 1 }}</td>
-                                <td>{{ $order->order_no }} @if($order->is_quick_entry)<span class="badge badge-warning" title="পুরনো/legacy order — Bulletin/T&amp;A/BOM ছাড়া সরাসরি Production-এ ঢোকানো হয়েছে">Quick Entry</span>@endif</td>
+                                @php
+                                    // The buyer's PO numbers (once each) under the Order No, like the Sewing board; many → first 3 + "+N more" (all on the print).
+                                    $poNos = $order->pos->pluck('po_no')->map(fn ($p) => trim((string) $p))->filter()->unique()->values();
+                                    $poShown = $printMode || $poNos->count() <= 5 ? $poNos : $poNos->take(3);
+                                @endphp
+                                <td>{{ $order->order_no }} @if($order->is_quick_entry)<span class="badge badge-warning" title="পুরনো/legacy order — Bulletin/T&amp;A/BOM ছাড়া সরাসরি Production-এ ঢোকানো হয়েছে">Quick Entry</span>@endif
+                                    @foreach($poShown as $poNo)<br><small class="text-muted">{{ $poNo }}</small>@endforeach
+                                    @if($poShown->count() < $poNos->count())<br><small class="text-muted" title="{{ $poNos->slice($poShown->count())->implode(', ') }}" style="cursor:help;text-decoration:underline dotted">+{{ $poNos->count() - $poShown->count() }} more</small>@endif
+                                </td>
                                 <td>{{ $order->order_date->format('d M Y') }}</td>
                                 <td>{{ $order->buyer->name ?? '-' }}</td>
                                 <td>{{ $order->buyer_order_ref ?? '-' }}</td>
