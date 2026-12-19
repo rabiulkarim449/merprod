@@ -181,6 +181,12 @@ class SewingBoard
         return round((float) $rows->avg('target_eff'), 2);
     }
 
+    /** Sum of $key with each line counted once (the line's biggest value when it has more than one row). */
+    private function perLine(Collection $rows, string $key): int
+    {
+        return (int) $rows->groupBy(fn ($r) => $r['line']->id)->sum(fn ($lineRows) => $lineRows->max($key));
+    }
+
     private function totals(Collection $rows): array
     {
         $hours = [];
@@ -203,9 +209,10 @@ class SewingBoard
             'lines' => $rows->pluck('line.id')->unique()->count(),
             'styles' => $rows->pluck('po.style_id')->unique()->count(),
             'target' => (int) $sum('target'),
-            'operators' => (int) $sum('operators'),
-            'helpers' => (int) $sum('helpers'),
-            'manpower' => (int) $sum('manpower'),
+            // People: a line running two colours is one set of people, so each line counts once (its biggest row).
+            'operators' => $this->perLine($rows, 'operators'),
+            'helpers' => $this->perLine($rows, 'helpers'),
+            'manpower' => $this->perLine($rows, 'manpower'),
             'input' => (int) $sum('input'),
             'hours' => $hours,
             'out' => (int) $sum('out'),
