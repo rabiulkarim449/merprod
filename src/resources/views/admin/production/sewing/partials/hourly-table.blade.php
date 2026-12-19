@@ -4,7 +4,8 @@
     Grand Total = the line's output for that PO up to this day (earlier days + today).
     Balance = Input Qty − Grand Total (still in the line).
     Three rows per line × PO: Output, Efficiency %, DHU % for every hour; grand total the same over all lines.
-    Line and Man Power (Operator · Helper · Iron Man) are one cell per line, over all its styles of the day.
+    Line, Man Power (Operator · Helper · Iron Man), Target Eff % and Hourly Target are one cell per line, over all
+    its styles of the day; an hour is red when the line's output (all its colours) is below the line's hourly target.
 --}}
 @php
     $print = $print ?? false;
@@ -44,6 +45,7 @@
                 $group = $lineRows[$row['line']->id];
                 $firstOfLine = $loop->first || $rows[$loop->index - 1]['line']->id !== $row['line']->id;
                 $lineSpan = 3 * $group->count();
+                $lineFig = $board['lines'][$row['line']->id] ?? ['hourly_target' => $perHour, 'hours' => []];
             @endphp
             @foreach($processes as $p)
                 <tr class="{{ $loop->last ? 'hr-last' : '' }}">
@@ -60,8 +62,10 @@
                         <td rowspan="3" class="text-right">{{ $num($row['smv']) }}</td>
                         <td rowspan="3" class="text-nowrap">{{ $row['input_start']?->format('d-M-y') ?? '-' }}</td>
                         <td rowspan="3" class="text-right hr-big">{{ $row['running_day'] ?: '-' }}</td>
-                        <td rowspan="3" class="text-right">{{ $pct($row['target_eff']) ?: '-' }}</td>
-                        <td rowspan="3" class="text-right hr-big">{{ $perHour ?: '-' }}</td>
+                        @if($firstOfLine)
+                            <td rowspan="{{ $lineSpan }}" class="text-right">{{ $pct($group->max('target_eff')) ?: '-' }}</td>
+                            <td rowspan="{{ $lineSpan }}" class="text-right hr-big" title="The line's hourly target (one team, whichever colour it sews)">{{ $lineFig['hourly_target'] ?: '-' }}</td>
+                        @endif
                     @endif
                     <td class="hr-process hr-{{ strtolower($p) }}">{{ $p }}</td>
                     @foreach($slots as $h => $slotLabel)
@@ -71,7 +75,7 @@
                         @endif
                         @php $cell = $row['hours'][$h] ?? null; @endphp
                         @if($p === 'Output')
-                            <td class="text-center {{ $cell && $perHour && $cell['out'] < $perHour ? 'sew-low' : '' }}">{{ $cell ? $cell['out'] : '' }}</td>
+                            <td class="text-center {{ $cell && $lineFig['hourly_target'] && ($lineFig['hours'][$h] ?? 0) < $lineFig['hourly_target'] ? 'sew-low' : '' }}">{{ $cell ? $cell['out'] : '' }}</td>
                         @elseif($p === 'Efficiency')
                             <td class="text-center hr-efficiency">{{ $cell ? $pct($row['hour_eff'][$h] ?? 0) ?: '0%' : '' }}</td>
                         @else

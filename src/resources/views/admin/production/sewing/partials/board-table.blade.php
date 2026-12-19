@@ -47,6 +47,8 @@
                 $n++;
                 $po = $row['po'];
                 $perHour = $row['working_hours'] > 0 ? (int) round($row['target'] / $row['working_hours']) : 0;
+                // Red: the line's output that hour (all its colours) below the line's hourly target.
+                $lineFig = $board['lines'][$row['line']->id] ?? ['hourly_target' => $perHour, 'hours' => []];
             @endphp
             <tr>
                 <td>{{ $n }}</td>
@@ -72,7 +74,7 @@
                         @continue
                     @endif
                     @php $cell = $row['hours'][$h] ?? null; @endphp
-                    <td class="text-center {{ $cell && $perHour && $cell['out'] < $perHour ? 'sew-low' : '' }}">
+                    <td class="text-center {{ $cell && $lineFig['hourly_target'] && ($lineFig['hours'][$h] ?? 0) < $lineFig['hourly_target'] ? 'sew-low' : '' }}">
                         @if($cell)
                             <strong>{{ $cell['out'] }}</strong>
                         @else

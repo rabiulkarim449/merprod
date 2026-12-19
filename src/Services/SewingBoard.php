@@ -112,7 +112,9 @@ class SewingBoard
             }
         }
 
-        return ['rows' => $rows, 'totals' => $this->totals(collect($rows)->reject(fn ($r) => $r['idle'] ?? false))];
+        $active = collect($rows)->reject(fn ($r) => $r['idle'] ?? false);
+
+        return ['rows' => $rows, 'totals' => $this->totals($active), 'lines' => $this->lineFigures($active)];
     }
 
     private function row(Line $line, OrderPo $po, ?SewingPlan $plan, Collection $hourly, $today, $before, int $poSewn, $life = null, int $poCut = 0): array
@@ -142,6 +144,7 @@ class SewingBoard
             'po' => $po,
             'plan' => $plan,
             'target' => (int) ($plan->target ?? 0),
+            'hourly_target' => ($plan->working_hours ?? 0) > 0 ? (int) round(($plan->target ?? 0) / $plan->working_hours) : 0,
             'working_hours' => (float) ($plan->working_hours ?? 0),
             'smv' => $smv,
             'operators' => (int) ($plan->operators ?? 0),
@@ -174,6 +177,9 @@ class SewingBoard
 
     private function weightedTargetEff(Collection $rows): float
     {
+        // One entry per line (its target eff % is the line's own; two colours are one line).
+        $rows = $rows->groupBy(fn ($r) => $r['line']->id)
+            ->map(fn ($g) => ['target_eff' => $g->max('target_eff'), 'work_min' => $g->max('work_min'), 'manpower' => $g->max('manpower')])->values();
         foreach (['work_min', 'manpower'] as $weight) {
             if (($w = $rows->sum($weight)) > 0) {
                 return round($rows->sum(fn ($r) => $r['target_eff'] * $r[$weight]) / $w, 2);
@@ -181,6 +187,26 @@ class SewingBoard
         }
 
         return round((float) $rows->avg('target_eff'), 2);
+    }
+
+    /**
+     * Per line (a line running two colours is one team): hourly target (its biggest row) and each
+     * hour's output over all its colours — an hour is below target when the line's output is.
+     *
+     * @return array<int, array{hourly_target: int, hours: array<int, int>}>
+     */
+    private function lineFigures(Collection $rows): array
+    {
+        return $rows->groupBy(fn ($r) => $r['line']->id)->map(function ($g) {
+            $hours = [];
+            foreach ($g as $r) {
+                foreach ($r['hours'] as $h => $c) {
+                    $hours[$h] = ($hours[$h] ?? 0) + $c['out'];
+                }
+            }
+
+            return ['hourly_target' => (int) $g->max('hourly_target'), 'hours' => $hours];
+        })->all();
     }
 
     /** Sum of $key with each line counted once (the line's biggest value when it has more than one row). */
@@ -210,7 +236,7 @@ class SewingBoard
         return [
             'lines' => $rows->pluck('line.id')->unique()->count(),
             'styles' => $rows->pluck('po.style_id')->unique()->count(),
-            'target' => (int) $sum('target'),
+            'target' => $this->perLine($rows, 'target'), // a line on two colours: its day target once
             // People: a line running two colours is one set of people, so each line counts once (its biggest row).
             'operators' => $this->perLine($rows, 'operators'),
             'helpers' => $this->perLine($rows, 'helpers'),
@@ -233,7 +259,7 @@ class SewingBoard
             // Lines' planning efficiency, weighted by their work minutes (else manpower, else a plain average).
             'target_eff' => $this->weightedTargetEff($rows),
             'smv' => $sum('out') > 0 ? round($rows->sum(fn ($r) => $r['out'] * $r['smv']) / $sum('out'), 2) : round((float) $rows->avg('smv'), 2),
-            'hourly_target' => (int) $rows->sum(fn ($r) => $r['working_hours'] > 0 ? (int) round($r['target'] / $r['working_hours']) : 0),
+            'hourly_target' => $this->perLine($rows, 'hourly_target'),
         ];
     }
 }
