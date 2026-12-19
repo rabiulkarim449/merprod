@@ -13,11 +13,11 @@ use ME\MerchandisingSfl\Support\Lookups;
 
 /**
  * Sewing board (Production → Sewing): one row per line × PO for a day —
- * plan (target, hours, SMV, operators, helpers), hourly output / reject /
+ * plan (target, hours, SMV, operators, helpers, iron man), hourly output / reject /
  * rework, today / previous / grand output, DHU and efficiency.
  *
  *   DHU %        = defect ÷ inspected × 100, defect = rework + reject, inspected = output + defect — as the factory asked
- *   Work min     = (operators + helpers) × working hours × 60
+ *   Work min     = (operators + helpers + iron man) × working hours × 60 — a line running two colours counted once in the totals
  *   Produced min = today's output × SMV
  *   Efficiency % = produced min ÷ work min × 100
  *   Hourly       = the same per hour slot (an hour's work min = manpower × 60)
@@ -47,6 +47,7 @@ class SewingBoard
             'working_hours' => $hours,
             'operators' => (int) ($bulletin->operators ?? 0) ?: (int) ($line->operators ?? 0),
             'helpers' => (int) ($bulletin->helpers ?? 0) ?: (int) ($line->helpers ?? 0),
+            'iron_man' => (int) ($line->iron_man ?? 0), // the bulletin has no iron man: from the line set-up
             'target' => (int) ($bulletin->target_per_day ?? 0) ?: ($line ? $line->dailyCapacity($smv) : 0),
         ];
     }
@@ -145,6 +146,7 @@ class SewingBoard
             'smv' => $smv,
             'operators' => (int) ($plan->operators ?? 0),
             'helpers' => (int) ($plan->helpers ?? 0),
+            'iron_man' => (int) ($plan->iron_man ?? 0),
             'manpower' => $manpower,
             'input' => (int) ($before->i ?? 0) + (int) ($today->i ?? 0),
             'today_input' => (int) ($today->i ?? 0),
@@ -196,7 +198,7 @@ class SewingBoard
             $hours[$h] = (int) $rows->sum(fn ($r) => $r['hours'][$h]['out'] ?? 0);
             // Lines that worked this hour: their minutes produced ÷ their minutes available.
             $worked = $rows->filter(fn ($r) => isset($r['hours'][$h]));
-            $hourMin = $worked->sum(fn ($r) => $r['manpower'] * 60);
+            $hourMin = $this->perLine($worked, 'manpower') * 60; // a line on two colours in the same hour: its people once
             $hourEff[$h] = $hourMin > 0 ? round($worked->sum(fn ($r) => $r['hours'][$h]['out'] * $r['smv']) / $hourMin * 100, 2) : 0;
             $bad = $worked->sum(fn ($r) => $r['hours'][$h]['rej'] + $r['hours'][$h]['rw']);
             $checked = $worked->sum(fn ($r) => $r['hours'][$h]['out']) + $bad;
@@ -212,6 +214,7 @@ class SewingBoard
             // People: a line running two colours is one set of people, so each line counts once (its biggest row).
             'operators' => $this->perLine($rows, 'operators'),
             'helpers' => $this->perLine($rows, 'helpers'),
+            'iron_man' => $this->perLine($rows, 'iron_man'),
             'manpower' => $this->perLine($rows, 'manpower'),
             'input' => (int) $sum('input'),
             'hours' => $hours,
@@ -221,9 +224,10 @@ class SewingBoard
             'dhu' => $checked > 0 ? round(($sum('rej') + $sum('rw')) / $checked * 100, 2) : 0, // defect ÷ inspected
             'previous' => (int) $sum('previous'),
             'grand' => (int) $sum('grand'),
-            'work_min' => (int) $sum('work_min'),
+            // Minutes available: each line once (two colours on a line are the same people's day).
+            'work_min' => $workMin = $this->perLine($rows, 'work_min'),
             'prod_min' => round($sum('prod_min'), 2),
-            'efficiency' => $sum('work_min') > 0 ? round($sum('prod_min') / $sum('work_min') * 100, 2) : 0,
+            'efficiency' => $workMin > 0 ? round($sum('prod_min') / $workMin * 100, 2) : 0,
             'hour_eff' => $hourEff,
             'hour_dhu' => $hourDhu,
             // Lines' planning efficiency, weighted by their work minutes (else manpower, else a plain average).

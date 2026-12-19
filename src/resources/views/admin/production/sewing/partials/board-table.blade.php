@@ -11,14 +11,14 @@
     $canEdit = ! $print && auth()->user()?->can(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY);
     $actions = $canAdd || $canEdit;
     $day = isset($date) ? $date->toDateString() : now()->toDateString();
-    $cols = 16 + count($slots) + 10 + ($actions ? 1 : 0);
+    $cols = 17 + count($slots) + 10 + ($actions ? 1 : 0);
 @endphp
 <table class="{{ $print ? 'report-table' : 'table table-bordered table-sm align-middle sew-board' }}">
     <thead>
         <tr>
             <th>SL</th><th>Line</th><th>Buyer</th><th>Order</th><th class="text-right">Order Qty</th><th>Style</th><th>Color</th>
             <th class="text-right">Color Qty</th><th class="text-right">Line Input</th><th class="text-right">Target</th><th class="text-right">Hour</th>
-            <th class="text-right sew-plan">SMV</th><th class="text-right sew-plan">Operator</th><th class="text-right sew-plan">Helper</th><th class="text-right">Manpower</th>
+            <th class="text-right sew-plan">SMV</th><th class="text-right sew-plan">Operator</th><th class="text-right sew-plan">Helper</th><th class="text-right sew-plan">Iron Man</th><th class="text-right">Manpower</th>
             <th class="text-right">Hourly Target</th>
             @foreach($slots as $h => $slotLabel)
                 <th class="text-center {{ $h === $breakHour ? 'sew-break' : '' }}">{{ $slotLabel }}</th>
@@ -63,6 +63,7 @@
                 <td class="text-right sew-plan">{{ rtrim(rtrim(number_format($row['smv'], 3), '0'), '.') }}</td>
                 <td class="text-right sew-plan">{{ $row['operators'] }}</td>
                 <td class="text-right sew-plan">{{ $row['helpers'] }}</td>
+                <td class="text-right sew-plan">{{ $row['iron_man'] }}</td>
                 <td class="text-right"><strong>{{ $row['manpower'] }}</strong></td>
                 <td class="text-right">{{ $perHour }}</td>
                 @foreach($slots as $h => $slotLabel)
@@ -110,7 +111,7 @@
             <tr>
                 <td></td><td>Lines: {{ $totals['lines'] }}</td><td>Styles: {{ $totals['styles'] }}</td><td colspan="5"></td>
                 <td class="text-right">{{ number_format($totals['input']) }}</td><td class="text-right">{{ number_format($totals['target']) }}</td><td></td><td></td>
-                <td class="text-right">{{ $totals['operators'] }}</td><td class="text-right">{{ $totals['helpers'] }}</td><td class="text-right">{{ $totals['manpower'] }}</td><td></td>
+                <td class="text-right">{{ $totals['operators'] }}</td><td class="text-right">{{ $totals['helpers'] }}</td><td class="text-right">{{ $totals['iron_man'] }}</td><td class="text-right">{{ $totals['manpower'] }}</td><td></td>
                 @foreach($slots as $h => $slotLabel)
                     <td class="text-center {{ $h === $breakHour ? 'sew-break' : '' }}">{{ $h === $breakHour ? '' : number_format($totals['hours'][$h] ?? 0) }}</td>
                 @endforeach

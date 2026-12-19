@@ -30,10 +30,10 @@
                                 @endforeach
                             </select>
                         </div>
-                        @foreach(['target' => 'Target / day', 'working_hours' => 'Hours', 'smv' => 'SMV', 'operators' => 'Operators', 'helpers' => 'Helpers'] as $k => $l)
-                            <div class="col-md-{{ $k === 'target' ? 2 : 1 }} mb-3 {{ $k === 'target' ? '' : 'px-1' }}" style="{{ $k === 'target' ? '' : 'flex:0 0 11%;max-width:11%' }}">
-                                <label class="form-label">{{ $l }} <span class="text-danger">*</span></label>
-                                <input type="number" min="0" step="any" name="{{ $k }}" class="form-control form-control-sm" data-plan="{{ $k }}" value="{{ $mine ? old($k) : '' }}" required>
+                        @foreach(['target' => 'Target / day', 'working_hours' => 'Hours', 'smv' => 'SMV', 'operators' => 'Operators', 'helpers' => 'Helpers', 'iron_man' => 'Iron Man'] as $k => $l)
+                            <div class="col-md-{{ $k === 'target' ? 2 : 1 }} mb-3 {{ $k === 'target' ? '' : 'px-1' }}" style="{{ $k === 'target' ? '' : 'flex:0 0 9.5%;max-width:9.5%' }}">
+                                <label class="form-label">{{ $l }} @unless($k === 'iron_man')<span class="text-danger">*</span>@endunless</label>
+                                <input type="number" min="0" step="any" name="{{ $k }}" class="form-control form-control-sm" data-plan="{{ $k }}" value="{{ $mine ? old($k) : '' }}" @required($k !== 'iron_man')>
                             </div>
                         @endforeach
                         <div class="col-md-2 mb-3">
@@ -82,7 +82,7 @@ $('#sewHourlyModal').appendTo('body');
     const field = k => document.querySelector('#sewHourlyForm [data-plan="' + k + '"]');
 
     function calc() {
-        const mp = parseInt(field('operators').value || 0, 10) + parseInt(field('helpers').value || 0, 10);
+        const mp = ['operators', 'helpers', 'iron_man'].reduce((s, k) => s + parseInt(field(k).value || 0, 10), 0);
         const hrs = parseFloat(field('working_hours').value || 0);
         document.getElementById('sewHourlyCalc').textContent = mp + ' / ' + (hrs > 0 ? Math.round(parseInt(field('target').value || 0, 10) / hrs) : 0);
     }
@@ -91,7 +91,7 @@ $('#sewHourlyModal').appendTo('body');
         const key = line.value + '|' + po.value;
         const plan = plans[key] || ((defaults[po.value] || {})[line.value]);
         note.textContent = plans[key] ? 'Line plan saved for this day — changing it updates the plan.' : (plan ? 'Line plan from the Bulletin / line — check and change if needed.' : '');
-        if (plan) { ['target', 'working_hours', 'smv', 'operators', 'helpers'].forEach(k => field(k).value = plan[k] ?? 0); }
+        if (plan) { ['target', 'working_hours', 'smv', 'operators', 'helpers', 'iron_man'].forEach(k => field(k).value = plan[k] ?? 0); }
         calc();
     }
     document.getElementById('sewHourlyForm').addEventListener('input', e => { if (e.target.matches('[data-plan]')) calc(); });

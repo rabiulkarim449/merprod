@@ -21,7 +21,7 @@ class SewingPlan extends Model
 
     protected $table = 'msfl_prod_sewing_plans';
 
-    protected $fillable = ['plan_date', 'line_id', 'order_po_id', 'target', 'working_hours', 'smv', 'operators', 'helpers', 'remarks', 'created_by'];
+    protected $fillable = ['plan_date', 'line_id', 'order_po_id', 'target', 'working_hours', 'smv', 'operators', 'helpers', 'iron_man', 'remarks', 'created_by'];
 
     protected $casts = ['plan_date' => 'date', 'working_hours' => 'decimal:1', 'smv' => 'decimal:3'];
 
@@ -37,6 +37,6 @@ class SewingPlan extends Model
 
     public function manpower(): int
     {
-        return (int) $this->operators + (int) $this->helpers;
+        return (int) $this->operators + (int) $this->helpers + (int) $this->iron_man;
     }
 }

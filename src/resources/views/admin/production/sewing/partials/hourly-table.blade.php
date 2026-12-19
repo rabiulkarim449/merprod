@@ -4,11 +4,16 @@
     Grand Total = the line's output for that PO up to this day (earlier days + today).
     Balance = Input Qty − Grand Total (still in the line).
     Three rows per line × PO: Output, Efficiency %, DHU % for every hour; grand total the same over all lines.
+    Line and Man Power (Operator · Helper · Iron Man) are one cell per line, over all its styles of the day.
 --}}
 @php
     $print = $print ?? false;
     $totals = $board['totals'];
-    $rows = collect($board['rows'])->reject(fn ($r) => $r['idle'] ?? false);
+    $rows = collect($board['rows'])->reject(fn ($r) => $r['idle'] ?? false)->values();
+    // A line running two colours: one Line / Man Power cell over its rows (the same people, counted once).
+    $lineRows = $rows->groupBy(fn ($r) => $r['line']->id);
+    $people = fn ($g) => ['mp' => $g->max('manpower'), 'op' => $g->max('operators'), 'hp' => $g->max('helpers'), 'im' => $g->max('iron_man')];
+    $split = fn ($x) => 'OP ' . $x['op'] . ' · HP ' . $x['hp'] . ' · IM ' . $x['im'];
     $pct = fn ($v) => $v ? rtrim(rtrim(number_format($v, 1), '0'), '.') . '%' : '';
     $num = fn ($v, $d = 3) => rtrim(rtrim(number_format((float) $v, $d), '0'), '.');
     $processes = ['Output', 'Efficiency', 'DHU'];
@@ -36,16 +41,22 @@
             @php
                 $po = $row['po'];
                 $perHour = $row['working_hours'] > 0 ? (int) round($row['target'] / $row['working_hours']) : 0;
+                $group = $lineRows[$row['line']->id];
+                $firstOfLine = $loop->first || $rows[$loop->index - 1]['line']->id !== $row['line']->id;
+                $lineSpan = 3 * $group->count();
             @endphp
             @foreach($processes as $p)
                 <tr class="{{ $loop->last ? 'hr-last' : '' }}">
                     @if($loop->first)
-                        <td rowspan="3" class="hr-line">{{ $row['line']->code }}</td>
+                        @if($firstOfLine)<td rowspan="{{ $lineSpan }}" class="hr-line">{{ $row['line']->code }}</td>@endif
                         <td rowspan="3">{{ $po->order->buyer->name ?? '-' }}</td>
                         <td rowspan="3">{{ $po->style->style_no ?? '-' }}@if($po->color)<br><small>{{ $po->color->name }}</small>@endif</td>
                         <td rowspan="3" class="text-right">{{ number_format($po->po_qty) }}</td>
                         <td rowspan="3" class="text-right" title="Today: {{ number_format($row['today_input']) }}">{{ $row['input'] ? number_format($row['input']) : '-' }}</td>
-                        <td rowspan="3" class="text-right hr-big">{{ $row['manpower'] }}</td>
+                        @if($firstOfLine)
+                            @php $pp = $people($group); @endphp
+                            <td rowspan="{{ $lineSpan }}" class="text-center"><span class="hr-big">{{ $pp['mp'] }}</span><br><small class="text-nowrap" title="Operator · Helper · Iron Man">{{ $split($pp) }}</small></td>
+                        @endif
                         <td rowspan="3" class="text-right">{{ $num($row['smv']) }}</td>
                         <td rowspan="3" class="text-nowrap">{{ $row['input_start']?->format('d-M-y') ?? '-' }}</td>
                         <td rowspan="3" class="text-right hr-big">{{ $row['running_day'] ?: '-' }}</td>
@@ -85,7 +96,7 @@
                     @if($loop->first)
                         <td rowspan="3" colspan="4" class="hr-big">Grand Total Output</td>
                         <td rowspan="3" class="text-right">{{ number_format($rows->sum('input')) }}</td>
-                        <td rowspan="3" class="text-right hr-big">{{ $totals['manpower'] }}</td>
+                        <td rowspan="3" class="text-center"><span class="hr-big">{{ $totals['manpower'] }}</span><br><small class="text-nowrap" title="Operator · Helper · Iron Man">{{ $split(['op' => $totals['operators'], 'hp' => $totals['helpers'], 'im' => $totals['iron_man']]) }}</small></td>
                         <td rowspan="3" class="text-right">{{ $num($totals['smv'], 2) }}</td>
                         <td rowspan="3"></td><td rowspan="3"></td>
                         <td rowspan="3" class="text-right">{{ $pct($totals['target_eff']) ?: '-' }}</td>

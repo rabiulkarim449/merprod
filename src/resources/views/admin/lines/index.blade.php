@@ -47,7 +47,7 @@
             <div class="table-responsive">
                 <table class="table table-bordered table-sm align-middle">
                     <thead>
-                        <tr><th>#</th><th>Floor</th><th>Line</th><th>Operators</th><th>Helpers</th><th>Minutes / Day</th><th>Efficiency</th><th>Available Min (eff.)</th><th>Machines</th><th>Line Chief / Supervisor</th><th>Recovery Action · Owner / Due</th><th>Status</th><th class="text-right">Actions</th></tr>
+                        <tr><th>#</th><th>Floor</th><th>Line</th><th>Operators</th><th>Helpers</th><th>Iron Man</th><th>Minutes / Day</th><th>Efficiency</th><th>Available Min (eff.)</th><th>Machines</th><th>Line Chief / Supervisor</th><th>Recovery Action · Owner / Due</th><th>Status</th><th class="text-right">Actions</th></tr>
                     </thead>
                     <tbody>
                         @forelse($lines as $line)
@@ -57,6 +57,7 @@
                                 <td>{{ $line->code ?: '-' }}</td>
                                 <td>{{ $line->operators }}</td>
                                 <td>{{ $line->helpers }}</td>
+                                <td>{{ $line->iron_man }}</td>
                                 <td>{{ $line->working_minutes }}</td>
                                 <td>{{ (float) $line->efficiency_percent }}%</td>
                                 <td title="operators × minutes × efficiency">{{ number_format($line->operators * $line->working_minutes * $line->efficiency_percent / 100) }}</td>

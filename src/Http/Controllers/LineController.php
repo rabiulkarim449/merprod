@@ -121,6 +121,7 @@ class LineController extends Controller
             ],
             'operators' => ['required', 'integer', 'min:0'],
             'helpers' => ['nullable', 'integer', 'min:0'],
+            'iron_man' => ['nullable', 'integer', 'min:0'],
             'working_minutes' => ['required', 'integer', 'min:1', 'max:1440'],
             'efficiency_percent' => ['required', 'numeric', 'min:1', 'max:100'],
             // Shown on Production → Hourly Sewing Dashboard.
@@ -139,6 +140,7 @@ class LineController extends Controller
         $machines = $data['machines'] ?? [];
         unset($data['machines']);
         $data['helpers'] = $data['helpers'] ?? 0;
+        $data['iron_man'] = $data['iron_man'] ?? 0;
         $data['is_active'] = $data['is_active'] ?? true;
         // The HR name is kept in the text column too, so every page that shows it reads the same name.
         foreach (LinePeople::ROLES as $role) {

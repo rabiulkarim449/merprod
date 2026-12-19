@@ -24,7 +24,7 @@ class Line extends Model
 
     protected $table = 'msfl_lines';
 
-    protected $fillable = ['hr_floor_line_id', 'operators', 'helpers', 'working_minutes', 'efficiency_percent', 'line_chief', 'line_chief_employee_id', 'supervisor', 'supervisor_employee_id', 'recovery_action', 'owner_due', 'is_active', 'created_by'];
+    protected $fillable = ['hr_floor_line_id', 'operators', 'helpers', 'iron_man', 'working_minutes', 'efficiency_percent', 'line_chief', 'line_chief_employee_id', 'supervisor', 'supervisor_employee_id', 'recovery_action', 'owner_due', 'is_active', 'created_by'];
 
     protected $casts = ['is_active' => 'boolean', 'efficiency_percent' => 'decimal:2'];
 

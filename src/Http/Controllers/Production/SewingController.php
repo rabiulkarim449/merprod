@@ -24,7 +24,7 @@ use ME\MerchandisingSfl\Support\Lookups;
  *   board  — the day's Daily Production sheet (hourly output, DHU, efficiency)
  *   input  — pieces given to a line from the cutting balance (by date, size-wise)
  *   hourly — one hour's output / reject / rework per size, with the line's day
- *            plan (target, hours, SMV, operators, helpers)
+ *            plan (target, hours, SMV, operators, helpers, iron man)
  * Entries are ordinary sewing production entries (line_id, hour_slot), so
  * ProductionFlow balances, status, reports and T&A count them.
  */
@@ -61,7 +61,7 @@ class SewingController extends Controller
             // po => size => [ordered, available (cutting balance), wip, pass]
             'sizeRows' => $pos->mapWithKeys(fn (OrderPo $po) => [$po->id => $this->sizeRows($po)]),
             'plans' => SewingPlan::query()->whereDate('plan_date', $date)->get()
-                ->mapWithKeys(fn ($p) => [$p->line_id . '|' . $p->order_po_id => $p->only(['target', 'working_hours', 'smv', 'operators', 'helpers'])]),
+                ->mapWithKeys(fn ($p) => [$p->line_id . '|' . $p->order_po_id => $p->only(['target', 'working_hours', 'smv', 'operators', 'helpers', 'iron_man'])]),
             'defaults' => $pos->mapWithKeys(fn (OrderPo $po) => [$po->id => $lines->mapWithKeys(fn ($l) => [$l->id => $this->board->defaults($po, $l)])]),
             'selectedHour' => (int) $request->query('hour', $this->currentSlot()),
         ];
@@ -152,6 +152,7 @@ class SewingController extends Controller
             'smv' => ['required', 'numeric', 'min:0'],
             'operators' => ['required', 'integer', 'min:0'],
             'helpers' => ['required', 'integer', 'min:0'],
+            'iron_man' => ['nullable', 'integer', 'min:0'],
             'sizes' => ['required', 'array'],
             'sizes.*.inspected' => ['nullable', 'integer', 'min:0'],
             'sizes.*.pass_qty' => ['nullable', 'integer', 'min:0'],
@@ -178,7 +179,7 @@ class SewingController extends Controller
             OrderPo::query()->whereKey($po->id)->lockForUpdate()->first();
             SewingPlan::query()->updateOrCreate(
                 ['plan_date' => $data['entry_date'], 'line_id' => $data['line_id'], 'order_po_id' => $po->id],
-                collect($data)->only(['target', 'working_hours', 'smv', 'operators', 'helpers'])->all() + ['created_by' => auth()->id()],
+                collect($data)->only(['target', 'working_hours', 'smv', 'operators', 'helpers'])->all() + ['iron_man' => (int) ($data['iron_man'] ?? 0), 'created_by' => auth()->id()],
             );
             $this->check($po, $lines);
             foreach ($lines as $sizeId => $qty) {

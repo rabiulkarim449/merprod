@@ -25,6 +25,7 @@
     </div></div>
     @include('merchandising-sfl::admin.partials.input', ['name' => 'operators', 'label' => 'Operators', 'type' => 'number', 'required' => true, 'value' => $line->operators ?? 0])
     @include('merchandising-sfl::admin.partials.input', ['name' => 'helpers', 'label' => 'Helpers', 'type' => 'number', 'value' => $line->helpers ?? 0])
+    @include('merchandising-sfl::admin.partials.input', ['name' => 'iron_man', 'label' => 'Iron Man', 'type' => 'number', 'value' => $line->iron_man ?? 0])
     @include('merchandising-sfl::admin.partials.input', ['name' => 'working_minutes', 'label' => 'Working Minutes / Day (incl. OT)', 'type' => 'number', 'required' => true, 'value' => $line->working_minutes ?? 600])
     @include('merchandising-sfl::admin.partials.input', ['name' => 'efficiency_percent', 'label' => 'Efficiency %', 'type' => 'number', 'required' => true, 'value' => $line->efficiency_percent ?? 60])
 </div>
