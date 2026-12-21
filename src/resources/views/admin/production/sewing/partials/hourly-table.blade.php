@@ -27,7 +27,7 @@
             <th rowspan="2" class="text-right">Running Day</th><th rowspan="2" class="text-right">Target Eff %</th><th rowspan="2" class="text-right">Hourly Target</th>
             <th rowspan="2">Process</th>
             <th colspan="{{ count($slots) }}" class="text-center hr-hours">Hours</th>
-            <th rowspan="2" class="text-right">Total</th>
+            <th rowspan="2" class="text-right" title="This line's output for this style · color on this day">Day Total</th>
             <th rowspan="2" class="text-right" title="This line's output for this style · color up to this day (earlier days + today)">Grand Total</th>
             <th rowspan="2" class="text-right" title="Input Qty − Grand Total">Balance</th>
         </tr>
