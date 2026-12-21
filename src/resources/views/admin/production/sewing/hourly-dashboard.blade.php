@@ -5,6 +5,12 @@
 @endsection
 
 @section('contents')
+@php
+    // Floors of the active lines, for the Full Screen menu (one floor on the TV at a time).
+    // A board filtered to one line shows just that line, so no floor menu then.
+    $tvFloors = request('line_id') ? [] : $lines->map(fn ($l) => (string) $l->floor)->filter()->unique()
+        ->sort(fn ($a, $b) => strnatcasecmp($a, $b))->values()->all();
+@endphp
 <div class="flex-grow-1 msfl-module">
     @include('merchandising-sfl::admin.partials.alerts')
     @include('merchandising-sfl::admin.partials.ui-kit')
@@ -17,7 +23,14 @@
                 <a href="{{ route('msfl.production.hourly-report.index', request()->only('date', 'line_id')) }}" class="btn btn-sm ui-act ui-act-nav" title="Hourly Production Report"><i class="fa-solid fa-chart-line"></i> Hourly Report</a>
                 <a href="{{ route('msfl.production.sewing.index', request()->only('date', 'line_id')) }}" class="btn btn-sm ui-act ui-act-nav" title="Sewing Board"><i class="fa-solid fa-shirt"></i> Sewing Board</a>
                 <a href="{{ route('msfl.production.hourly-board.print', request()->only('date', 'line_id')) }}" target="_blank" class="btn btn-sm ui-act ui-act-print" title="Print"><i class="fa-solid fa-print"></i> Print</a>
-                <button type="button" class="btn btn-sm btn-dark" id="hbFsOpen" title="Full screen (F)"><i class="fa-solid fa-expand"></i> Full Screen</button>
+                <span class="hb-fs-pick">
+                    <button type="button" class="btn btn-sm btn-dark" id="hbFsOpen" title="Full screen (F)"><i class="fa-solid fa-expand"></i> Full Screen @if(count($tvFloors) > 1)<i class="fa-solid fa-caret-down ml-1"></i>@endif</button>
+                    @if(count($tvFloors) > 1)
+                        <span class="hb-fs-menu" id="hbFsMenu">
+                            @foreach($tvFloors as $floor)<button type="button" data-floor="{{ $floor }}">{{ $floor }}</button>@endforeach
+                        </span>
+                    @endif
+                </span>
             </div>
         </div>
         <div class="card-body">
@@ -137,6 +150,36 @@
             if (on && typeof wake === 'function') setTimeout(wake, 50);
             try { on ? sessionStorage.setItem(KEY, '1') : sessionStorage.removeItem(KEY); } catch (e) {}
         }
+        // One floor on the TV at a time: picked from the Full Screen menu, Floor 1 (the first) by default,
+        // remembered on this screen. Only that floor's line panels are shown, up to 3 side by side.
+        var FLOORS = @json($tvFloors), FLOOR_KEY = 'msflHourlyBoardFloor';
+        var floor = null;
+        try { floor = localStorage.getItem(FLOOR_KEY); } catch (e) {}
+        if (FLOORS.indexOf(floor) < 0) floor = FLOORS.length ? FLOORS[0] : null;
+        function applyFloor() {
+            var tv = full.querySelector('.hb-tv');
+            if (!tv || FLOORS.length < 2) return;
+            var shown = 0;
+            tv.querySelectorAll('.tv-panel').forEach(function (p) {
+                var on = p.getAttribute('data-floor') === floor;
+                p.style.display = on ? '' : 'none';
+                if (on) shown++;
+            });
+            tv.style.setProperty('--tv-cols', Math.max(1, Math.min(3, shown)));
+        }
+        function pickFloor(f) {
+            floor = f;
+            try { localStorage.setItem(FLOOR_KEY, f); } catch (e) {}
+            applyFloor();
+        }
+        applyFloor();
+        var menu = document.getElementById('hbFsMenu');
+        if (menu) {
+            menu.querySelectorAll('button').forEach(function (b) {
+                b.addEventListener('click', function () { menu.classList.remove('open'); pickFloor(b.getAttribute('data-floor')); openFs(); });
+            });
+            document.addEventListener('click', function (e) { if (!e.target.closest('.hb-fs-pick')) menu.classList.remove('open'); });
+        }
         function openFs() {
             setFs(true);
             if (full.requestFullscreen && !document.fullscreenElement) full.requestFullscreen().catch(function () {});
@@ -145,7 +188,7 @@
             setFs(false);
             if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
         }
-        document.getElementById('hbFsOpen').addEventListener('click', openFs);
+        document.getElementById('hbFsOpen').addEventListener('click', function () { menu ? menu.classList.toggle('open') : openFs(); });
         document.getElementById('hbFsClose').addEventListener('click', closeFs);
         // Exit button + mouse pointer: shown as soon as the mouse moves anywhere on the full screen,
         // kept while the pointer is on the button, hidden again after 4 s without movement.
@@ -192,6 +235,7 @@
                         if (!newTv || !tv) return;
                         tv.innerHTML = newTv.innerHTML;
                         tv.setAttribute('style', newTv.getAttribute('style') || '');
+                        applyFloor();
                         var newDate = doc.querySelector('.hb-fs-date'), date = full.querySelector('.hb-fs-date');
                         if (newDate && date) date.textContent = newDate.textContent;
                         var newSheet = doc.querySelector('#hbForm .table-responsive'), sheet = document.querySelector('#hbForm .table-responsive');

@@ -29,7 +29,8 @@
             // Long text (several styles / colours on one line): smaller, wraps to two lines.
             $long = fn ($v) => mb_strlen((string) $v) > 16 ? 'tv-long' : '';
         @endphp
-        <section class="tv-panel">
+        {{-- data-floor: full screen shows one floor at a time (picked from the Full Screen menu). --}}
+        <section class="tv-panel" data-floor="{{ $b['line']->floor }}">
             <header class="tv-head">
                 <div class="tv-line">{{ $b['line']->code ?: $b['line']->name }}</div>
                 <div class="tv-ach {{ $achClass }}" title="Target achievement">

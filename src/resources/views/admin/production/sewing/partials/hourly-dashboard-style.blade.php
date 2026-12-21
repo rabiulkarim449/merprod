@@ -35,6 +35,13 @@
     #hbFull .hb-fs-clock { font-family: 'Courier New', monospace; font-size: 36px; font-weight: 700; color: #173449; }
     #hbFull .hb-fs-date { font-size: 20px; font-weight: 600; color: #52606d; }
     .hb-fs-exit { display: none; }
+    /* Full Screen button's floor menu (only when there is more than one floor). */
+    .hb-fs-pick { position: relative; display: inline-block; }
+    .hb-fs-menu { display: none; position: absolute; right: 0; top: calc(100% + 4px); z-index: 1050; min-width: 150px; background: #fff;
+        border: 1px solid #d0d7de; border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, .15); padding: 4px 0; }
+    .hb-fs-menu.open { display: block; }
+    .hb-fs-menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 7px 14px; font-size: 14px; color: #173449; }
+    .hb-fs-menu button:hover { background: #eef3f8; }
     #hbFull.hb-fs-on .hb-fs-exit { display: inline-flex; align-items: center; gap: 8px; position: absolute; right: 24px; bottom: 20px; z-index: 10;
         font-size: 18px; font-weight: 700; color: #fff; background: rgba(23, 52, 73, .92); border: 0; border-radius: 999px; padding: 10px 20px;
         box-shadow: 0 4px 14px rgba(0, 0, 0, .3); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .3s; }
