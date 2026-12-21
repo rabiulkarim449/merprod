@@ -11,7 +11,7 @@
     </colgroup>
     <tbody>
         <tr class="hb-info">
-            <th>Line</th><td class="hb-val">{{ $b['line']->code ?: $b['line']->name }}</td>
+            <th>Line</th><td class="hb-val">{{ $b['line']->name ?: $b['line']->code }}</td>
             <th>Date</th><td class="hb-val">{{ $date->format('d-M-Y') }}</td>
             <th>Products</th><td class="hb-val">{{ $b['product'] }}</td>
             <th>Input date</th><td class="hb-val">{{ $b['input_date']?->format('d-M-y') }}</td>
