@@ -13,6 +13,7 @@ class OpsReports
         'cutting-daily' => CuttingDaily::class,
         'sewing-follow-up' => SewingFollowUp::class,
         'quality-dhu-rft' => QualityDhuRft::class,
+        'washing-daily' => WashingDaily::class,
         'finishing-packing' => FinishingPacking::class,
         'cm-profit' => CmProfit::class,
         'order-closing' => OrderClosing::class,

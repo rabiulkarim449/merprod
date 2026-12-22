@@ -128,6 +128,7 @@ return [
                         ['title' => 'Daily Cutting Production', 'icon' => 'fa-solid fa-scissors', 'icon_color' => 'text-primary', 'permission' => 'msfl_report', 'route' => "$base/ops-reports/cutting-daily"],
                         ['title' => 'Sewing Production Follow-up', 'icon' => 'fa-solid fa-traffic-light', 'icon_color' => 'text-primary', 'permission' => 'msfl_report', 'route' => "$base/ops-reports/sewing-follow-up"],
                         ['title' => 'Daily Quality DHU & RFT', 'icon' => 'fa-solid fa-magnifying-glass-chart', 'icon_color' => 'text-primary', 'permission' => 'msfl_report', 'route' => "$base/ops-reports/quality-dhu-rft"],
+                        ['title' => 'Daily Washing', 'icon' => 'fa-solid fa-soap', 'icon_color' => 'text-primary', 'permission' => 'msfl_report', 'route' => "$base/ops-reports/washing-daily"],
                         ['title' => 'Daily Finishing & Packing', 'icon' => 'fa-solid fa-box', 'icon_color' => 'text-primary', 'permission' => 'msfl_report', 'route' => "$base/ops-reports/finishing-packing"],
                         ['title' => 'Daily Line CM & Profit', 'icon' => 'fa-solid fa-sack-dollar', 'icon_color' => 'text-primary', 'permission' => 'msfl_report', 'route' => "$base/ops-reports/cm-profit"],
                         ['title' => 'Order Closing', 'icon' => 'fa-solid fa-flag-checkered', 'icon_color' => 'text-primary', 'permission' => 'msfl_report', 'route' => "$base/ops-reports/order-closing"],
