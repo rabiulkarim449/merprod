@@ -157,6 +157,9 @@
     const baseCols = 5 + (showCut ? 1 : 0);
     const poExtraPct = @json($poExtraPct ?? []);
     const oldSizes = @json(old('sizes', []));
+    // Right after sewing: the sizes together can't take in more than the sewing output (one total).
+    const poAvail = @json($poAvail ?? []);
+    const cap = () => { const c = poAvail[poSelect?.value]; return c === null || c === undefined ? null : +c; };
     const partInput = document.getElementById('partInput');
     const poSelect = document.getElementById('poSelect');
     const body = document.getElementById('sizeRowsBody');
@@ -217,7 +220,7 @@
         const pcts = poExtraPct[poSelect.value] || [];
         const actual = totOrder > 0 && totCut > totOrder ? Math.round((totCut - totOrder) / totOrder * 1000) / 10 : 0;
         setTot('cutHead', pcts.length ? '(order + ' + pcts.map(p => +p + '%').join(' / ') + ' extra)' : (totCut ? '(order + ' + actual + '% extra)' : '(order + extra %)'));
-        setTot('totOrder', totOrder); setTot('totCut', totCut > totOrder ? totCut + ' (+' + (totCut - totOrder) + ')' : totCut); setTot('totAvail', partInput && ! partInput.value ? '' : totAvail);
+        setTot('totOrder', totOrder); setTot('totCut', totCut > totOrder ? totCut + ' (+' + (totCut - totOrder) + ')' : totCut); setTot('totAvail', partInput && ! partInput.value ? '' : (cap() !== null && cap() < totAvail ? cap() + ' (sewing output)' : totAvail));
         totals();
         refreshDefectSizes();
     }
@@ -232,17 +235,26 @@
                 i.classList.toggle('is-invalid', over);
             });
             const el = document.querySelector('[data-col-total="' + c + '"]');
-            if (el) el.textContent = t;
+            if (el) {
+                el.textContent = t;
+                const over = c === 'input_qty' && cap() !== null && t > cap();
+                el.classList.toggle('text-danger', over);
+                el.title = over ? 'More than the sewing output not yet taken in (' + cap() + ')' : '';
+            }
         });
         defectCheck();
     }
 
     // Fill all: each size gets what it can take (input) or what is in the stage (output).
     document.getElementById('fillAll').addEventListener('click', function () {
+        let left = mode === 'output' ? null : cap(); // right after sewing: no more than the sewing output in all
         body.querySelectorAll('tr[data-size]').forEach(function (row) {
             const b = bal(row.dataset.size);
             const input = row.querySelector('[data-col="' + (mode === 'output' ? 'pass_qty' : 'input_qty') + '"]');
-            if (input && b) input.value = (mode === 'output' ? b.wip : b.available) || '';
+            if (! input || ! b) return;
+            let v = mode === 'output' ? b.wip : b.available;
+            if (left !== null) { v = Math.min(v, left); left -= v; }
+            input.value = v || '';
         });
         totals();
     });

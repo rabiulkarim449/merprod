@@ -1,7 +1,8 @@
 {{--
-    Hourly Output modal: one hour's Inspected / Defect / Output per size + the line's day plan.
+    Hourly Output modal: one hour's Inspected / Defect / Output as one total for the style · color (sewn
+    garments carry no size label yet — sizes come back at washing / finishing) + the line's day plan.
     Defect = Inspected − Output (filled by itself), saved as rework_qty: defect pieces stay in the line until they pass.
-    props: date, pos, lines, sizeRows, sizeNames, plans (line|po => plan of the date), defaults (po => line => plan), slots, breakHour, selectedHour
+    props: date, pos, lines, poTotals (po => sewing totals), plans (line|po => plan of the date), defaults (po => line => plan), slots, breakHour, selectedHour
 --}}
 @php $mine = old('_modal') === 'hourly'; @endphp
 <div class="modal fade" id="sewHourlyModal" tabindex="-1" aria-hidden="true">
@@ -43,12 +44,17 @@
                     </div>
                     <p class="small text-muted mt-n2 mb-2" id="sewHourlyNote"></p>
                     <table class="table table-bordered table-sm align-middle mb-2">
-                        <thead><tr><th style="width:90px">Size</th><th>In the line</th><th style="width:130px">Inspected</th><th style="width:130px">Defect <small class="text-muted">(auto)</small></th><th style="width:130px">Output</th></tr></thead>
-                        <tbody id="sewHourlySizeRows"></tbody>
-                        <tfoot><tr><td colspan="2" class="text-right"><strong>Total</strong></td>
-                            <td><strong data-total="inspected">0</strong></td><td><strong data-total="rework_qty" class="text-danger">0</strong></td><td><strong data-total="pass_qty">0</strong></td></tr></tfoot>
+                        <thead><tr><th>In the line <small class="text-muted">(all sizes)</small></th><th style="width:150px">Inspected</th><th style="width:150px">Defect <small class="text-muted">(auto)</small></th><th style="width:150px">Output</th></tr></thead>
+                        <tbody>
+                            <tr>
+                                <td class="small" id="sewHourlyInfo"><span class="text-muted">Pick a style · color.</span></td>
+                                <td><input type="number" min="0" step="1" name="inspected" id="sewHourlyInspected" class="form-control form-control-sm" value="{{ $mine ? old('inspected') : '' }}"></td>
+                                <td><input type="number" min="0" step="1" id="sewHourlyDefect" class="form-control form-control-sm" readonly tabindex="-1" style="background:#fef2f2"></td>
+                                <td><input type="number" min="0" step="1" name="pass_qty" id="sewHourlyOutput" class="form-control form-control-sm" value="{{ $mine ? old('pass_qty') : '' }}"></td>
+                            </tr>
+                        </tbody>
                     </table>
-                    <p class="small text-muted mb-2">Defect = Inspected − Output (fills itself). Defect pieces stay in the line as rework until they pass — enter them as output in a later hour. Leave the sizes empty to save only the line plan.</p>
+                    <p class="small text-muted mb-2">One total for the style · color — sewn pieces have no size label yet; sizes are entered again at washing / finishing. Defect = Inspected − Output (fills itself). Defect pieces stay in the line as rework until they pass — enter them as output in a later hour. Leave Inspected empty to save only the line plan.</p>
                     <input type="text" name="remarks" class="form-control form-control-sm" placeholder="Remarks" value="{{ $mine ? old('remarks') : '' }}">
                 </div>
                 <div class="modal-footer">
@@ -60,13 +66,6 @@
         </div>
     </div>
 </div>
-@include('merchandising-sfl::admin.production.sewing.partials.size-script', [
-    'prefix' => 'sewHourly', 'mine' => $mine,
-    'fields' => ['inspected' => 'Inspected', 'rework_qty' => 'Defect', 'pass_qty' => 'Output'],
-    // Defect (rework_qty) = Inspected − Output, read-only.
-    'computed' => ['rework_qty' => ['inspected', 'pass_qty']],
-    'info' => "return 'In the line (WIP): <strong>' + r.wip + '</strong> · Sewn so far: ' + r.pass + ' · Order: ' + r.ordered;",
-])
 @push('js')
 <script>
 // Inside the page wrapper the modal sits under the left sidebar; as a child of <body> it covers the whole screen.
@@ -80,6 +79,28 @@ $('#sewHourlyModal').appendTo('body');
     const line = document.getElementById('sewHourlyLine');
     const note = document.getElementById('sewHourlyNote');
     const field = k => document.querySelector('#sewHourlyForm [data-plan="' + k + '"]');
+
+    // Totals of the picked style · color, and Defect = Inspected − Output.
+    const poTotals = @json($poTotals);
+    const inspected = document.getElementById('sewHourlyInspected');
+    const output = document.getElementById('sewHourlyOutput');
+    const defect = document.getElementById('sewHourlyDefect');
+    function showTotals() {
+        const t = poTotals[po.value];
+        document.getElementById('sewHourlyInfo').innerHTML = t
+            ? 'In the line (WIP): <strong>' + t.wip + '</strong> · Given to lines: ' + t.input + ' · Sewn so far: ' + t.pass + ' · Order: ' + t.ordered
+            : '<span class="text-muted">Pick a style · color.</span>';
+    }
+    function calcDefect() {
+        const i = inspected.value === '' ? null : parseInt(inspected.value, 10), o = parseInt(output.value || 0, 10);
+        defect.value = i === null ? '' : (Math.max(0, i - o) || '');
+        output.classList.toggle('is-invalid', i !== null && o > i);
+    }
+    inspected.addEventListener('input', calcDefect);
+    output.addEventListener('input', calcDefect);
+    // Another style · color picked: start its figures empty (the old ones were for the other one).
+    $(po).on('change', function () { inspected.value = ''; output.value = ''; showTotals(); calcDefect(); });
+    showTotals(); calcDefect();
 
     function calc() {
         const mp = ['operators', 'helpers', 'iron_man'].reduce((s, k) => s + parseInt(field(k).value || 0, 10), 0);

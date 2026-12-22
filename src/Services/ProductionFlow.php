@@ -34,6 +34,12 @@ use ME\MerchandisingSfl\Models\Production\Entry;
  *
  * Sewing records input by date and output / reject / rework by the hour
  * (hour_slot), per line (SewingController, msfl_prod_sewing_plans).
+ *
+ * Sewing output is one total per style · color (no size labels on the garment
+ * yet): line input stays size-wise, hourly output / QC / rework have no size.
+ * For one size, sewing therefore counts everything that went into the line
+ * (input − rejects of that size) as passed — the size's ceiling for the next
+ * stage — and the PO total (real sewing output) is the actual limit.
  */
 class ProductionFlow
 {
@@ -221,11 +227,32 @@ class ProductionFlow
                 continue;
             }
             $s = $rows->first();
-            $out[$stage] = $row($s, (int) ($s->i ?? 0), (int) ($s->p ?? 0), $supplied);
+            $out[$stage] = $sizeId && $stage === 'sewing'
+                ? $this->sewingSizeRow($s, $supplied)
+                : $row($s, (int) ($s->i ?? 0), (int) ($s->p ?? 0), $supplied);
             $supplied = $out[$stage]['pass'];
         }
 
         return $out;
+    }
+
+    /**
+     * Sewing for one size: output has no size, so all of the size's line input (less its rejects)
+     * counts as passed and nothing as waiting — the size's ceiling; the PO total holds the real output.
+     */
+    private function sewingSizeRow($s, int $supplied): array
+    {
+        $input = (int) ($s->i ?? 0);
+        $reject = (int) ($s->rj ?? 0);
+
+        return [
+            'input' => $input,
+            'pass' => max(0, $input - $reject),
+            'rework' => (int) ($s->rw ?? 0),
+            'reject' => $reject,
+            'wip' => 0,
+            'available' => max(0, $supplied - $input),
+        ];
     }
 
     /** One part of a part-wise stage (zeros when the part hasn't been sent yet). */
@@ -275,6 +302,10 @@ class ProductionFlow
         }
 
         // The size's own balance first (size-wise flow), then the PO's total (covers older entries without a size).
+        // Sewing output / reject / rework is checked on the total only (sewing has no size-wise output).
+        if ($stage === 'sewing' && $qty['input_qty'] === 0) {
+            $sizeId = null;
+        }
         $errors = $sizeId ? $this->checkRow($po, $stage, $qty, $this->summary($po, $ignoreEntryId, $sizeId), $part, ' of size ' . (Size::find($sizeId)->name ?? '')) : [];
 
         return $errors + $this->checkRow($po, $stage, $qty, $this->summary($po, $ignoreEntryId), $part, '');
@@ -291,7 +322,10 @@ class ProductionFlow
             // Embroidery and sewing take from the cutting balance (cut − away at embroidery − sewn).
             $errors['input_qty'] = in_array($stage, self::PART_STAGES, true) || ($stage === 'sewing' && isset($summary['embroidery']))
                 ? "Only {$row['available']} pcs{$of} can come in to {$what} from the cutting balance."
-                : "Only {$row['available']} pcs{$of} can come in to {$what} — {$prev} has passed " . ($row['available'] + $row['input']) . ", {$row['input']} already taken in.";
+                : ($of !== '' && $this->previous($po, $stage) === 'sewing'
+                    // One size after sewing: its ceiling is what went into the line (sewing output has no size).
+                    ? "Only {$row['available']} pcs{$of} can come in to {$what} — " . ($row['available'] + $row['input']) . " pcs{$of} went into the sewing line, {$row['input']} already taken in."
+                    : "Only {$row['available']} pcs{$of} can come in to {$what} — {$prev} has passed " . ($row['available'] + $row['input']) . ", {$row['input']} already taken in.");
         }
 
         $inStage = $row['wip'] + min($qty['input_qty'], $row['available']);

@@ -36,5 +36,5 @@
 @include('merchandising-sfl::admin.production.sewing.partials.size-script', [
     'prefix' => 'sewInput', 'mine' => $mine,
     'fields' => ['input_qty' => 'Input'],
-    'info' => "return 'Cutting balance: <strong>' + r.available + '</strong> · In lines now: ' + r.wip + ' · Order: ' + r.ordered;",
+    'info' => "return 'Cutting balance: <strong>' + r.available + '</strong> · Given to lines so far: ' + r.input + ' · Order: ' + r.ordered;",
 ])

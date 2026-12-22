@@ -23,8 +23,9 @@ use ME\MerchandisingSfl\Support\Lookups;
  * Production → Sewing, line by line:
  *   board  — the day's Daily Production sheet (hourly output, DHU, efficiency)
  *   input  — pieces given to a line from the cutting balance (by date, size-wise)
- *   hourly — one hour's output / reject / rework per size, with the line's day
- *            plan (target, hours, SMV, operators, helpers, iron man)
+ *   hourly — one hour's output / rework as one total for the style · color (no size
+ *            labels on the garment in sewing), with the line's day plan
+ *            (target, hours, SMV, operators, helpers, iron man)
  * Entries are ordinary sewing production entries (line_id, hour_slot), so
  * ProductionFlow balances, status, reports and T&A count them.
  */
@@ -58,8 +59,14 @@ class SewingController extends Controller
         return [
             'pos' => $pos,
             'sizeNames' => Size::query()->pluck('name', 'id'),
-            // po => size => [ordered, available (cutting balance), wip, pass]
+            // po => size => [ordered, available (cutting balance), input] — Line Input is size-wise.
             'sizeRows' => $pos->mapWithKeys(fn (OrderPo $po) => [$po->id => $this->sizeRows($po)]),
+            // po => [ordered, input, wip, pass] of sewing as a whole — Hourly Output is one total.
+            'poTotals' => $pos->mapWithKeys(function (OrderPo $po) {
+                $s = $this->flow->summary($po)['sewing'];
+
+                return [$po->id => ['ordered' => (int) $po->sizes->sum('qty'), 'input' => $s['input'], 'wip' => $s['wip'], 'pass' => $s['pass']]];
+            }),
             'plans' => SewingPlan::query()->whereDate('plan_date', $date)->get()
                 ->mapWithKeys(fn ($p) => [$p->line_id . '|' . $p->order_po_id => $p->only(['target', 'working_hours', 'smv', 'operators', 'helpers', 'iron_man'])]),
             'defaults' => $pos->mapWithKeys(fn (OrderPo $po) => [$po->id => $lines->mapWithKeys(fn ($l) => [$l->id => $this->board->defaults($po, $l)])]),
@@ -153,27 +160,26 @@ class SewingController extends Controller
             'operators' => ['required', 'integer', 'min:0'],
             'helpers' => ['required', 'integer', 'min:0'],
             'iron_man' => ['nullable', 'integer', 'min:0'],
-            'sizes' => ['required', 'array'],
-            'sizes.*.inspected' => ['nullable', 'integer', 'min:0'],
-            'sizes.*.pass_qty' => ['nullable', 'integer', 'min:0'],
-            'sizes.*.reject_qty' => ['nullable', 'integer', 'min:0'],
-            'sizes.*.rework_qty' => ['nullable', 'integer', 'min:0'],
+            'inspected' => ['nullable', 'integer', 'min:0'],
+            'pass_qty' => ['nullable', 'integer', 'min:0'],
             'remarks' => ['nullable', 'string', 'max:255'],
         ]);
 
         $po = OrderPo::with('order', 'sizes')->findOrFail($data['order_po_id']);
-        // Form: Inspected / Defect / Output — Defect = Inspected − Output, kept as rework (stays in the line until it passes).
-        $names = \ME\MerchandisingSfl\Models\Size::query()->pluck('name', 'id');
-        foreach ($data['sizes'] as $sizeId => $row) {
-            if (($row['inspected'] ?? null) === null || $row['inspected'] === '') {
-                continue;
+        // Form: Inspected / Defect / Output as one total (no sizes) — Defect = Inspected − Output, kept as
+        // rework (stays in the line until it passes). Inspected empty = only the line plan is saved.
+        $lines = collect();
+        if (($data['inspected'] ?? null) !== null) {
+            $inspected = (int) $data['inspected'];
+            $pass = (int) ($data['pass_qty'] ?? 0);
+            if ($pass > $inspected) {
+                throw ValidationException::withMessages(['pass_qty' => "Output {$pass} can't be more than inspected {$inspected}."]);
             }
-            if ((int) ($row['pass_qty'] ?? 0) > (int) $row['inspected']) {
-                throw ValidationException::withMessages(["sizes.{$sizeId}" => 'Size ' . ($names[$sizeId] ?? $sizeId) . ': output ' . (int) $row['pass_qty'] . " can't be more than inspected " . (int) $row['inspected'] . '.']);
+            $qty = ['input_qty' => 0, 'pass_qty' => $pass, 'rework_qty' => $inspected - $pass, 'reject_qty' => 0];
+            if (array_sum($qty) > 0) {
+                $lines = collect([0 => $qty]); // 0 = no size
             }
-            $data['sizes'][$sizeId]['rework_qty'] = (int) $row['inspected'] - (int) ($row['pass_qty'] ?? 0);
         }
-        $lines = $this->sizeLines($po, $data['sizes'], ['pass_qty', 'reject_qty', 'rework_qty']);
 
         $saved = DB::transaction(function () use ($po, $lines, $data) {
             OrderPo::query()->whereKey($po->id)->lockForUpdate()->first();
@@ -185,7 +191,7 @@ class SewingController extends Controller
             foreach ($lines as $sizeId => $qty) {
                 Entry::create($qty + [
                     'stage' => 'sewing', 'kind' => 'production', 'entry_date' => $data['entry_date'],
-                    'order_po_id' => $po->id, 'size_id' => $sizeId, 'line_id' => $data['line_id'], 'hour_slot' => $data['hour_slot'],
+                    'order_po_id' => $po->id, 'size_id' => $sizeId ?: null, 'line_id' => $data['line_id'], 'hour_slot' => $data['hour_slot'],
                     'remarks' => $data['remarks'] ?? null, 'created_by' => auth()->id(),
                 ]);
             }
@@ -222,13 +228,13 @@ class SewingController extends Controller
         return Lookups::productionPos()->load('sizes');
     }
 
-    /** size_id => [ordered, available (cutting balance → sewing), wip (in the lines)] for the form. */
+    /** size_id => [ordered, available (cutting balance → sewing), input (given to the lines so far)] for the Line Input form. */
     private function sizeRows(OrderPo $po): array
     {
         return $po->sizes->mapWithKeys(function ($s) use ($po) {
             $row = $this->flow->summary($po, null, $s->size_id)['sewing'];
 
-            return [$s->size_id => ['ordered' => (int) $s->qty, 'available' => $row['available'], 'wip' => $row['wip'], 'pass' => $row['pass']]];
+            return [$s->size_id => ['ordered' => (int) $s->qty, 'available' => $row['available'], 'input' => $row['input']]];
         })->all();
     }
 
@@ -256,8 +262,9 @@ class SewingController extends Controller
         }
         $errors = [];
         foreach ($lines as $sizeId => $qty) {
-            foreach ($this->flow->validate($po, 'sewing', $qty, null, null, $sizeId) as $message) {
-                $errors["sizes.{$sizeId}"] = $message;
+            // 0 = the hourly output total (no size).
+            foreach ($this->flow->validate($po, 'sewing', $qty, null, null, $sizeId ?: null) as $message) {
+                $errors[$sizeId ? "sizes.{$sizeId}" : 'pass_qty'] = $message;
                 break;
             }
         }

@@ -70,8 +70,15 @@ class QcReworkController extends Controller
 
         $pos = Lookups::productionPos()->load('sizes.size')->filter(fn (OrderPo $po) => in_array($stage, $this->flow->route($po), true))->values();
         $partWise = ProductionFlow::partWise($stage);
+        $sizeNames = Size::query()->pluck('name', 'id');
+        // Sewing has no size-wise output: one "All sizes" row (key 0) with the PO totals.
+        if ($stage === 'sewing') {
+            $sizeNames[0] = 'All sizes';
+            $balances = $pos->mapWithKeys(fn (OrderPo $po) => [$po->id => [0 => $this->balance($po, $stage, $this->flow->summary($po), null)]]);
+            $poSizes = $pos->mapWithKeys(fn (OrderPo $po) => [$po->id => [0]]);
+        }
         // po => size => [ready (passed, still here), wip (waiting, incl. rework)] — and per part for part-wise steps.
-        $balances = $pos->mapWithKeys(fn (OrderPo $po) => [$po->id => $po->sizes->mapWithKeys(function ($ps) use ($po, $stage, $partWise) {
+        $balances ??= $pos->mapWithKeys(fn (OrderPo $po) => [$po->id => $po->sizes->mapWithKeys(function ($ps) use ($po, $stage, $partWise) {
             $summary = $this->flow->summary($po, null, $ps->size_id);
             $b = $this->balance($po, $stage, $summary, null);
             if ($partWise) {
@@ -94,8 +101,8 @@ class QcReworkController extends Controller
             'garmentParts' => Lookups::garmentParts(),
             'selectedPo' => $request->integer('order_po_id') ?: null,
             // po => size ids in display order (XS → 3XL).
-            'poSizes' => $pos->mapWithKeys(fn (OrderPo $po) => [$po->id => Size::displaySort($po->sizes->pluck('size')->filter())->pluck('id')->all()]),
-            'sizeNames' => Size::query()->pluck('name', 'id'),
+            'poSizes' => $poSizes ?? $pos->mapWithKeys(fn (OrderPo $po) => [$po->id => Size::displaySort($po->sizes->pluck('size')->filter())->pluck('id')->all()]),
+            'sizeNames' => $sizeNames,
         ]);
     }
 
@@ -148,6 +155,13 @@ class QcReworkController extends Controller
 
         // QC: passed pieces checked — pass (counted only) / reject. Rework: found (passed → WIP), fixed pass / reject.
         $bySize = $data['sizes'] ?? (! empty($data['size_id']) ? [$data['size_id'] => $data] : []);
+        // Sewing: one total (key 0 = no size), whatever key the form used.
+        $sewing = $stage === 'sewing';
+        if ($sewing) {
+            $bySize = $bySize ? [0 => collect($bySize)->reduce(fn ($t, $q) => collect(['pass_qty', 'rework_qty', 'reject_qty'])
+                ->mapWithKeys(fn ($k) => [$k => (int) ($t[$k] ?? 0) + (int) ($q[$k] ?? 0)])->all(), [])]
+                : [0 => $data];
+        }
         $rows = collect($bySize)->mapWithKeys(fn ($q, $sizeId) => [(int) $sizeId => [
             'input_qty' => 0,
             'pass_qty' => (int) ($q['pass_qty'] ?? 0),
@@ -160,9 +174,9 @@ class QcReworkController extends Controller
 
         $defects = collect($data['defects'] ?? [])
             ->filter(fn ($d) => (int) ($d['qty'] ?? 0) > 0 && in_array($d['type'] ?? null, $qc ? ['reject'] : ['reject', 'rework'], true))
-            ->map(fn ($d) => ['size_id' => (int) (($d['size_id'] ?? null) ?: ($rows->count() === 1 ? $rows->keys()->first() : 0))] + $d)
+            ->map(fn ($d) => ['size_id' => $sewing ? 0 : (int) (($d['size_id'] ?? null) ?: ($rows->count() === 1 ? $rows->keys()->first() : 0))] + $d)
             ->groupBy('size_id');
-        if ($defects->has(0)) {
+        if (! $sewing && $defects->has(0)) {
             throw ValidationException::withMessages(['defects' => 'Pick the size of every reject / rework row.']);
         }
         if ($missing = \ME\MerchandisingSfl\Models\Production\EntryDefect::missingSeverity($defects->flatten(1))) {
@@ -180,7 +194,7 @@ class QcReworkController extends Controller
                 $sizeDefects = $defects->get($sizeId, collect());
                 $errors = $this->balanceErrors($po, $stage, $qc, $part, $sizeId, $qty) + $this->flow->defectErrors($sizeDefects, $qty);
                 if ($errors) {
-                    throw ValidationException::withMessages(["sizes.{$sizeId}" => 'Size ' . (Size::find($sizeId)->name ?? $sizeId) . ': ' . implode(' ', $errors)]);
+                    throw ValidationException::withMessages(["sizes.{$sizeId}" => ($sizeId ? 'Size ' . (Size::find($sizeId)->name ?? $sizeId) : 'All sizes') . ': ' . implode(' ', $errors)]);
                 }
 
                 $entry = Entry::create($qty + [
@@ -188,7 +202,7 @@ class QcReworkController extends Controller
                     'kind' => $qc ? 'qc' : 'rework',
                     'entry_date' => $data['entry_date'],
                     'order_po_id' => $po->id,
-                    'size_id' => $sizeId,
+                    'size_id' => $sizeId ?: null,
                     'part_name' => $part,
                     'line_id' => $usesLine ? $data['line_id'] : null,
                     'remarks' => $data['remarks'] ?? null,
@@ -344,14 +358,16 @@ class QcReworkController extends Controller
         if (! in_array($stage, $this->flow->route($po), true)) {
             return ['order_po_id' => 'This PO has no ' . strtolower(ProductionFlow::label($stage)) . ' on its route.'];
         }
-        if (! $po->sizes()->where('size_id', $sizeId)->exists()) {
+        // Sewing has no size-wise output: only the PO total counts (size 0 = no size).
+        $sizeWise = ! ($stage === 'sewing' || ! $sizeId);
+        if ($sizeWise && ! $po->sizes()->where('size_id', $sizeId)->exists()) {
             return ['size_id' => 'This size is not in the PO.'];
         }
 
         // The size's balance and the PO total (older entries may have no size) — the smaller one counts.
-        $size = $this->balance($po, $stage, $this->flow->summary($po, $exclude, $sizeId), $part);
         $total = $this->balance($po, $stage, $this->flow->summary($po, $exclude), $part);
-        $label = ProductionFlow::label($stage) . ($part ? " ({$part})" : '') . ' size ' . (Size::find($sizeId)->name ?? '');
+        $size = $sizeWise ? $this->balance($po, $stage, $this->flow->summary($po, $exclude, $sizeId), $part) : $total;
+        $label = ProductionFlow::label($stage) . ($part ? " ({$part})" : '') . ($sizeWise ? ' size ' . (Size::find($sizeId)->name ?? '') : '');
 
         $ready = min($size['ready'], $total['ready']);
         if ($qc) {

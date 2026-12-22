@@ -137,6 +137,10 @@ class EntryController extends Controller
             'mode' => $this->mode($request, $stage),
             'pos' => $pos,
             'balances' => $balances,
+            // The stage right after sewing: sewing output is one total, so the sizes together can't take in more
+            // than it (each size alone: what went into the line for that size). po => total can take in, else null.
+            'poAvail' => $pos->mapWithKeys(fn (OrderPo $po) => [$po->id => $this->flow->previous($po, $stage) === 'sewing'
+                ? $this->flow->summary($po)[$stage]['available'] : null]),
             // po => size ids in display order (XS → 3XL) and the order qty of each.
             'poSizes' => $pos->mapWithKeys(fn (OrderPo $po) => [$po->id => Size::displaySort($po->sizes->pluck('size')->filter())->pluck('id')->all()]),
             'poOrdered' => $pos->mapWithKeys(fn (OrderPo $po) => [$po->id => $po->sizes->pluck('qty', 'size_id')]),
