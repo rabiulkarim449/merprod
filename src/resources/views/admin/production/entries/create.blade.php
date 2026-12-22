@@ -30,9 +30,11 @@
             @if($pos->isEmpty())
                 <div class="alert alert-warning">No confirmed order PO has {{ strtolower($label) }} on its route{{ in_array($stage, ['embroidery', 'washing']) ? ' — tick "Needs ' . $label . '" on the order PO' : '' }}.</div>
             @endif
-            <form method="POST" action="{{ route('msfl.production.entries.store', ['stage' => $stage]) }}">
+            @php $askFinishing = $stage === 'washing' && $mode === 'output'; @endphp
+            <form method="POST" action="{{ route('msfl.production.entries.store', ['stage' => $stage]) }}" id="entryForm">
                 @csrf
                 @if($mode)<input type="hidden" name="mode" value="{{ $mode }}">@endif
+                @if($askFinishing)<input type="hidden" name="to_finishing" id="toFinishing" value="0">@endif
                 <div class="row">
                     @include('merchandising-sfl::admin.production.partials.po-select', ['selected' => $selectedPo])
                     @include('merchandising-sfl::admin.partials.input', ['name' => 'entry_date', 'label' => 'Date', 'type' => 'date', 'required' => true, 'value' => now(), 'attrs' => 'max="' . now()->format('Y-m-d') . '"'])
@@ -115,6 +117,25 @@
         </div>
     </div>
 </div>
+
+@if($askFinishing)
+    {{-- Receive from Washing: on Save, ask whether the same pcs go straight into Finishing. --}}
+    <div class="modal fade" id="toFinModal" tabindex="-1" data-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title"><i class="fa-solid fa-right-left text-primary"></i> Transfer to Finishing?</h5><button type="button" class="close" data-dismiss="modal">&times;</button></div>
+                <div class="modal-body">
+                    <p class="mb-2"><strong id="toFinPcs">0</strong> pcs received from washing.</p>
+                    <p class="mb-0">Send them to <strong>Finishing</strong> now (<em>Receive in Finishing</em>, same date and sizes)? Then there is no need to enter them again on the Finishing page.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm ui-act ui-act-cancel" data-to-fin="0" title="Only receive from washing"><i class="fa-solid fa-xmark"></i> No, only receive</button>
+                    <button type="button" class="btn btn-sm ui-act ui-act-save" data-to-fin="1" title="Receive and transfer to Finishing"><i class="fa-solid fa-check"></i> Yes, transfer to Finishing</button>
+                </div>
+            </div>
+        </div>
+    </div>
+@endif
 
 @include('merchandising-sfl::admin.partials.line-items-script')
 @include('merchandising-sfl::admin.partials.select2-init')
@@ -279,6 +300,30 @@
     document.addEventListener('change', function (e) { if (e.target.closest('#defectRowsBody')) defectCheck(); });
     document.getElementById('defectRowsBody')?.addEventListener('msfl:rows-changed', function (e) { refreshDefectSizes(e.detail?.row); filterMachines(e.detail?.row); defectCheck(); });
     build(); filterMachines();
+
+    // Receive from Washing: ask "Transfer to Finishing?" before saving.
+    const toFin = document.getElementById('toFinishing');
+    const form = document.getElementById('entryForm');
+    if (toFin && form && jq) {
+        let asked = false, submitter = null;
+        form.addEventListener('submit', function (e) {
+            if (asked) return;
+            const pcs = Array.from(form.querySelectorAll('[data-col="pass_qty"]')).reduce((t, i) => t + (parseInt(i.value || 0, 10) || 0), 0);
+            if (! pcs) return;
+            e.preventDefault();
+            submitter = e.submitter || null;
+            document.getElementById('toFinPcs').textContent = pcs.toLocaleString();
+            jq('#toFinModal').modal('show');
+        });
+        document.querySelectorAll('[data-to-fin]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                toFin.value = btn.dataset.toFin;
+                asked = true;
+                jq('#toFinModal').modal('hide');
+                submitter ? form.requestSubmit(submitter) : form.requestSubmit();
+            });
+        });
+    }
 })();
 </script>
 @endpush

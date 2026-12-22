@@ -229,7 +229,10 @@ class EntryController extends Controller
             throw ValidationException::withMessages(['defects' => $missing]);
         }
 
-        $saved = DB::transaction(function () use ($po, $stage, $rows, $defects, $data, $usesLine, $partWise, $names) {
+        // Receive from Washing → "Yes" on the popup: the same pcs go into Finishing (Receive in Finishing), same date and sizes.
+        $toFinishing = $stage === 'washing' && $mode === 'output' && $request->boolean('to_finishing');
+
+        $saved = DB::transaction(function () use ($po, $stage, $rows, $defects, $data, $usesLine, $partWise, $names, $toFinishing) {
             // Lock the PO so two entries can't both pass the balance check.
             OrderPo::query()->whereKey($po->id)->lockForUpdate()->first();
             if (($po->order->status ?? null) !== 'confirmed') {
@@ -268,6 +271,26 @@ class EntryController extends Controller
                 $saved->push($entry);
             }
 
+            if ($toFinishing) {
+                foreach ($saved as $entry) {
+                    $qty = ['input_qty' => (int) $entry->pass_qty, 'pass_qty' => 0, 'rework_qty' => 0, 'reject_qty' => 0];
+                    if (! $qty['input_qty']) {
+                        continue;
+                    }
+                    if ($errors = $this->flow->validate($po, 'finishing', $qty, null, null, $entry->size_id)) {
+                        throw ValidationException::withMessages(["sizes.{$entry->size_id}" => 'Size ' . ($names[$entry->size_id] ?? $entry->size_id) . ' (Transfer to Finishing): ' . implode(' ', $errors)]);
+                    }
+                    Entry::create($qty + [
+                        'stage' => 'finishing',
+                        'entry_date' => $data['entry_date'],
+                        'order_po_id' => $po->id,
+                        'size_id' => $entry->size_id,
+                        'remarks' => 'Auto: received from Washing',
+                        'created_by' => auth()->id(),
+                    ]);
+                }
+            }
+
             return $saved;
         });
 
@@ -277,7 +300,8 @@ class EntryController extends Controller
             ->filter(fn ($l, $k) => $sum($k) > 0)->map(fn ($l, $k) => $l . ' ' . $sum($k))->implode(', ');
 
         return redirect()->route($request->boolean('add_another') ? 'msfl.production.entries.create' : 'msfl.production.entries.index', ['stage' => $stage] + ($request->boolean('add_another') ? ['order_po_id' => $po->id, 'mode' => $mode] : []))
-            ->with('success', "{$label}" . (! empty($data['part_name']) ? " ({$data['part_name']})" : '') . " saved for {$saved->count()} size(s): {$what}.");
+            ->with('success', "{$label}" . (! empty($data['part_name']) ? " ({$data['part_name']})" : '') . " saved for {$saved->count()} size(s): {$what}."
+                . ($toFinishing ? " Transferred {$sum('pass_qty')} pcs to Finishing (Receive in Finishing)." : ''));
     }
 
     /** Split stages (embroidery, washing, finishing, packing): 'input' or 'output'; null for the rest (Buyer QC, sewing). */
