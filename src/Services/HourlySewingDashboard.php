@@ -171,12 +171,14 @@ class HourlySewingDashboard
         $hourlyTarget = ! $idle && $r['working_hours'] > 0 && $r['target'] > 0 ? (int) round($r['target'] / $r['working_hours']) : null;
 
         $targets = $outputs = $cells = [];
+        $layout = $idle ? [] : ($r['layout'] ?? []);
         foreach ($slots as $h => $slot) {
             $outputs[$h] = ! $idle && isset($r['hours'][$h]) ? (int) $r['hours'][$h]['out'] : null;
-            $targets[$h] = $hourlyTarget !== null && (! $slot['ot'] || $outputs[$h] !== null) ? $hourlyTarget : null;
+            // A layout hour has no target (Layout Running, never below target).
+            $targets[$h] = $hourlyTarget !== null && ! in_array($h, $layout, true) && (! $slot['ot'] || $outputs[$h] !== null) ? $hourlyTarget : null;
             $cells[$h] = $stored[self::hourKey($day, $line->id, $poId, $h)] ?? [];
         }
-        $fig = self::figures($slots, $targets, $outputs, $cells);
+        $fig = self::markLayout(self::figures($slots, $targets, $outputs, $cells), $layout);
 
         return [
             'line' => $line,
@@ -259,6 +261,16 @@ class HourlySewingDashboard
         ];
     }
 
+    /** Flags the hours ticked Layout on the Hourly Output (shown as Layout Running). */
+    private static function markLayout(array $fig, array $layout): array
+    {
+        foreach ($fig['hours'] as $h => $row) {
+            $fig['hours'][$h]['layout'] = in_array($h, $layout, true);
+        }
+
+        return $fig;
+    }
+
     /**
      * Full-screen TV board: one panel per line. A line running several POs (styles / colours)
      * the same day has its blocks merged hour by hour — the line's target (the highest hourly
@@ -320,7 +332,9 @@ class HourlySewingDashboard
                 'line_recovery' => $first['line_recovery'],
                 'line_owner_due' => $first['line_owner_due'],
                 'po_count' => $running->count(),
-            ] + self::figures($slots, $targets, $outputs, $cells);
+            ] + self::markLayout(self::figures($slots, $targets, $outputs, $cells),
+                // An hour any of the line's POs was laid out in.
+                collect(array_keys($slots))->filter(fn ($h) => $running->contains(fn ($b) => $b['hours'][$h]['layout'] ?? false))->values()->all());
         }
 
         return $out;

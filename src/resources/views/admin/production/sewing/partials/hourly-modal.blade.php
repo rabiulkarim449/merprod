@@ -44,17 +44,22 @@
                     </div>
                     <p class="small text-muted mt-n2 mb-2" id="sewHourlyNote"></p>
                     <table class="table table-bordered table-sm align-middle mb-2">
-                        <thead><tr><th>In the line <small class="text-muted">(all sizes)</small></th><th style="width:150px">Inspected</th><th style="width:150px">Defect <small class="text-muted">(auto)</small></th><th style="width:150px">Output</th></tr></thead>
+                        <thead><tr><th>In the line <small class="text-muted">(all sizes)</small></th><th style="width:150px">Inspected</th><th style="width:150px">Defect <small class="text-muted">(auto)</small></th><th style="width:150px">Output</th><th style="width:110px" class="text-center">Layout</th></tr></thead>
                         <tbody>
                             <tr>
                                 <td class="small" id="sewHourlyInfo"><span class="text-muted">Pick a style · color.</span></td>
                                 <td><input type="number" min="0" step="1" name="inspected" id="sewHourlyInspected" class="form-control form-control-sm" value="{{ $mine ? old('inspected') : '' }}"></td>
                                 <td><input type="number" min="0" step="1" id="sewHourlyDefect" class="form-control form-control-sm" readonly tabindex="-1" style="background:#fef2f2"></td>
                                 <td><input type="number" min="0" step="1" name="pass_qty" id="sewHourlyOutput" class="form-control form-control-sm" value="{{ $mine ? old('pass_qty') : '' }}"></td>
+                                <td class="text-center align-middle">
+                                    <label class="mb-0 d-inline-flex align-items-center" style="gap:5px;cursor:pointer" title="The line was being laid out this hour: shows Layout Running, and the hour is left out of target / efficiency">
+                                        <input type="checkbox" name="layout" value="1" id="sewHourlyLayout" @checked($mine && old('layout'))> Layout
+                                    </label>
+                                </td>
                             </tr>
                         </tbody>
                     </table>
-                    <p class="small text-muted mb-2">One total for the style · color — sewn pieces have no size label yet; sizes are entered again at washing / finishing. Defect = Inspected − Output (fills itself). Defect pieces stay in the line as rework until they pass — enter them as output in a later hour. Leave Inspected empty to save only the line plan.</p>
+                    <p class="small text-muted mb-2">One total for the style · color — sewn pieces have no size label yet; sizes are entered again at washing / finishing. Defect = Inspected − Output (fills itself). Defect pieces stay in the line as rework until they pass — enter them as output in a later hour. Leave Inspected empty to save only the line plan. Tick <strong>Layout</strong> when the line was being laid out this hour: it shows <em>Layout Running</em> and the hour is left out of target / efficiency (output can still be entered).</p>
                     <input type="text" name="remarks" class="form-control form-control-sm" placeholder="Remarks" value="{{ $mine ? old('remarks') : '' }}">
                 </div>
                 <div class="modal-footer">
@@ -113,8 +118,16 @@ $('#sewHourlyModal').appendTo('body');
         const plan = plans[key] || ((defaults[po.value] || {})[line.value]);
         note.textContent = plans[key] ? 'Line plan saved for this day — changing it updates the plan.' : (plan ? 'Line plan from the Bulletin / line — check and change if needed.' : '');
         if (plan) { ['target', 'working_hours', 'smv', 'operators', 'helpers', 'iron_man'].forEach(k => field(k).value = plan[k] ?? 0); }
+        tickLayout();
         calc();
     }
+    // Layout: ticked when this line's saved plan of the day already has the chosen hour as layout.
+    const hourSelect = document.getElementById('sewHourlyHour');
+    function tickLayout() {
+        const saved = (plans[line.value + '|' + po.value] || {}).layout_hours || [];
+        document.getElementById('sewHourlyLayout').checked = saved.map(Number).includes(parseInt(hourSelect.value, 10));
+    }
+    hourSelect.addEventListener('change', tickLayout);
     document.getElementById('sewHourlyForm').addEventListener('input', e => { if (e.target.matches('[data-plan]')) calc(); });
     $(po).on('change', () => fill(false));
     $(line).on('change', () => fill(false));

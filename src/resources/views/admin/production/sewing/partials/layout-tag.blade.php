@@ -1,0 +1,2 @@
+{{-- "Layout Running" tag of an hour ticked Layout (inline style: also used in the mail and prints). props: small (bool, optional) --}}
+<span style="display:inline-block;background:#e0e7ff;color:#3730a3;font-weight:700;font-size:{{ ($small ?? false) ? '9px' : '10.5px' }};line-height:1.3;padding:1px 6px;border-radius:3px;white-space:nowrap" title="The line was being laid out this hour — left out of target / efficiency">Layout Running</span>

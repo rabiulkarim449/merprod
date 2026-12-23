@@ -24,6 +24,8 @@ use ME\MerchandisingSfl\Support\Lookups;
  *   Target eff % = the line's Efficiency % (Planning → Setup → Lines) — for now; it was target × SMV ÷ work min × 100
  *   Running day  = days the line has had sewing entries for the PO, up to this day
  *   Balance      = the PO's (style · color) total cut to date − sewn on every line to date
+ *   Layout hours = hours ticked Layout on the Hourly Output (the line being laid out): shown as
+ *                  "Layout Running", never red, and left out of work minutes / efficiency
  *
  * Only line entries of the Sewing screen count (stage sewing, kind production).
  */
@@ -129,17 +131,24 @@ class SewingBoard
         $prev = (int) ($before->o ?? 0);
         $smv = (float) ($plan->smv ?? 0);
         $manpower = (int) ($plan?->manpower() ?? 0);
-        $workMin = (int) round($manpower * (float) ($plan->working_hours ?? 0) * 60);
-        $prodMin = round($out * $smv, 2);
+        // Layout hours (a sewing hour slot, not the break) are not working hours for the efficiency.
+        $layout = array_values(array_intersect($plan?->layoutHours() ?? [], array_diff(array_keys(ProductionFlow::hourSlots()), [ProductionFlow::breakHour()])));
+        $effHours = max(0, (float) ($plan->working_hours ?? 0) - count($layout));
+        $workMin = (int) round($manpower * $effHours * 60);
+        // Produced minutes of the layout hours are left out with them.
+        $prodMin = round(($out - collect($layout)->sum(fn ($h) => $hours[$h]['out'] ?? 0)) * $smv, 2);
         $hourEff = [];
         $hourDhu = [];
         foreach ($hours as $h => $c) {
-            $hourEff[$h] = $manpower > 0 ? round($c['out'] * $smv / ($manpower * 60) * 100, 2) : 0;
+            if (! in_array($h, $layout, true)) {
+                $hourEff[$h] = $manpower > 0 ? round($c['out'] * $smv / ($manpower * 60) * 100, 2) : 0;
+            }
             $checked = $c['out'] + $c['rej'] + $c['rw'];
             $hourDhu[$h] = $checked > 0 ? round(($c['rej'] + $c['rw']) / $checked * 100, 2) : 0; // defect ÷ inspected
         }
 
         return [
+            'layout' => $layout,
             'line' => $line,
             'po' => $po,
             'plan' => $plan,
@@ -205,7 +214,8 @@ class SewingBoard
                 }
             }
 
-            return ['hourly_target' => (int) $g->max('hourly_target'), 'hours' => $hours];
+            // Hours the line was being laid out (any of its colours): Layout Running, never red.
+            return ['hourly_target' => (int) $g->max('hourly_target'), 'hours' => $hours, 'layout' => $g->pluck('layout')->flatten()->unique()->values()->all()];
         })->all();
     }
 
@@ -222,12 +232,14 @@ class SewingBoard
         $hourDhu = [];
         foreach (array_keys(ProductionFlow::hourSlots()) as $h) {
             $hours[$h] = (int) $rows->sum(fn ($r) => $r['hours'][$h]['out'] ?? 0);
-            // Lines that worked this hour: their minutes produced ÷ their minutes available.
-            $worked = $rows->filter(fn ($r) => isset($r['hours'][$h]));
+            // Lines that worked this hour (not laid out): their minutes produced ÷ their minutes available.
+            $worked = $rows->filter(fn ($r) => isset($r['hours'][$h]) && ! in_array($h, $r['layout'] ?? [], true));
             $hourMin = $this->perLine($worked, 'manpower') * 60; // a line on two colours in the same hour: its people once
             $hourEff[$h] = $hourMin > 0 ? round($worked->sum(fn ($r) => $r['hours'][$h]['out'] * $r['smv']) / $hourMin * 100, 2) : 0;
-            $bad = $worked->sum(fn ($r) => $r['hours'][$h]['rej'] + $r['hours'][$h]['rw']);
-            $checked = $worked->sum(fn ($r) => $r['hours'][$h]['out']) + $bad;
+            // DHU counts every line with entries that hour (layout too — its pieces were inspected).
+            $entered = $rows->filter(fn ($r) => isset($r['hours'][$h]));
+            $bad = $entered->sum(fn ($r) => $r['hours'][$h]['rej'] + $r['hours'][$h]['rw']);
+            $checked = $entered->sum(fn ($r) => $r['hours'][$h]['out']) + $bad;
             $hourDhu[$h] = $checked > 0 ? round($bad / $checked * 100, 2) : 0; // defect ÷ inspected
         }
         $sum = fn ($k) => $rows->sum($k);

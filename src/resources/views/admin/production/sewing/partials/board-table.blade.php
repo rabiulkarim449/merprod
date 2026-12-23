@@ -73,9 +73,12 @@
                         <td class="text-center sew-break">Break</td>
                         @continue
                     @endif
-                    @php $cell = $row['hours'][$h] ?? null; @endphp
-                    <td class="text-center {{ $cell && $lineFig['hourly_target'] && ($lineFig['hours'][$h] ?? 0) < $lineFig['hourly_target'] ? 'sew-low' : '' }}">
-                        @if($cell)
+                    @php $cell = $row['hours'][$h] ?? null; $isLayout = in_array($h, $row['layout'] ?? [], true); @endphp
+                    <td class="text-center {{ ! $isLayout && ! in_array($h, $lineFig['layout'] ?? [], true) && $cell && $lineFig['hourly_target'] && ($lineFig['hours'][$h] ?? 0) < $lineFig['hourly_target'] ? 'sew-low' : '' }}">
+                        @if($isLayout)
+                            @include('merchandising-sfl::admin.production.sewing.partials.layout-tag', ['small' => true])
+                            @if($cell)<br><strong>{{ $cell['out'] }}</strong>@endif
+                        @elseif($cell)
                             <strong>{{ $cell['out'] }}</strong>
                         @else
                             <span class="text-muted">–</span>

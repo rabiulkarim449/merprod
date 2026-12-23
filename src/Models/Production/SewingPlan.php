@@ -11,6 +11,8 @@ use ME\MerchandisingSfl\Models\OrderPo;
  * One sewing line's day on one PO: target (pcs for the day), working hours,
  * SMV, operators and helpers. Saved from the hourly output form; drives the
  * Sewing board's work minutes, produced minutes and efficiency.
+ * layout_hours: hour slots ticked "Layout" — the line was being laid out (Layout Running),
+ * those hours are left out of the target and the efficiency.
  */
 class SewingPlan extends Model
 {
@@ -21,9 +23,9 @@ class SewingPlan extends Model
 
     protected $table = 'msfl_prod_sewing_plans';
 
-    protected $fillable = ['plan_date', 'line_id', 'order_po_id', 'target', 'working_hours', 'smv', 'operators', 'helpers', 'iron_man', 'remarks', 'created_by'];
+    protected $fillable = ['plan_date', 'line_id', 'order_po_id', 'target', 'working_hours', 'smv', 'operators', 'helpers', 'iron_man', 'layout_hours', 'remarks', 'created_by'];
 
-    protected $casts = ['plan_date' => 'date', 'working_hours' => 'decimal:1', 'smv' => 'decimal:3'];
+    protected $casts = ['plan_date' => 'date', 'working_hours' => 'decimal:1', 'smv' => 'decimal:3', 'layout_hours' => 'array'];
 
     public function line(): BelongsTo
     {
@@ -33,6 +35,15 @@ class SewingPlan extends Model
     public function orderPo(): BelongsTo
     {
         return $this->belongsTo(OrderPo::class);
+    }
+
+    /** Hour slots (start hours) ticked Layout, sorted. */
+    public function layoutHours(): array
+    {
+        $hours = array_values(array_unique(array_map('intval', (array) ($this->layout_hours ?? []))));
+        sort($hours);
+
+        return $hours;
     }
 
     public function manpower(): int

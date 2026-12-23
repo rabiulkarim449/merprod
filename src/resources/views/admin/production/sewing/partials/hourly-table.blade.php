@@ -73,11 +73,18 @@
                             <td class="sew-break"></td>
                             @continue
                         @endif
-                        @php $cell = $row['hours'][$h] ?? null; @endphp
+                        @php $cell = $row['hours'][$h] ?? null; $isLayout = in_array($h, $row['layout'] ?? [], true); @endphp
                         @if($p === 'Output')
-                            <td class="text-center {{ $cell && $lineFig['hourly_target'] && ($lineFig['hours'][$h] ?? 0) < $lineFig['hourly_target'] ? 'sew-low' : '' }}">{{ $cell ? $cell['out'] : '' }}</td>
+                            <td class="text-center {{ ! $isLayout && ! in_array($h, $lineFig['layout'] ?? [], true) && $cell && $lineFig['hourly_target'] && ($lineFig['hours'][$h] ?? 0) < $lineFig['hourly_target'] ? 'sew-low' : '' }}">
+                                @if($isLayout)
+                                    @include('merchandising-sfl::admin.production.sewing.partials.layout-tag', ['small' => true])
+                                    @if($cell)<br>{{ $cell['out'] }}@endif
+                                @else
+                                    {{ $cell ? $cell['out'] : '' }}
+                                @endif
+                            </td>
                         @elseif($p === 'Efficiency')
-                            <td class="text-center hr-efficiency">{{ $cell ? $pct($row['hour_eff'][$h] ?? 0) ?: '0%' : '' }}</td>
+                            <td class="text-center hr-efficiency">{{ $isLayout ? '—' : ($cell ? $pct($row['hour_eff'][$h] ?? 0) ?: '0%' : '') }}</td>
                         @else
                             <td class="text-center">{{ $cell ? $pct($row['hour_dhu'][$h] ?? 0) ?: '0%' : '' }}</td>
                         @endif
@@ -112,8 +119,12 @@
                             <td class="sew-break"></td>
                             @continue
                         @endif
-                        @php $any = $rows->contains(fn ($r) => isset($r['hours'][$h])); @endphp
-                        <td class="text-center">{{ ! $any ? '' : ($p === 'Output' ? number_format($totals['hours'][$h]) : ($pct($p === 'Efficiency' ? $totals['hour_eff'][$h] : $totals['hour_dhu'][$h]) ?: '0%')) }}</td>
+                        @php
+                            $any = $rows->contains(fn ($r) => isset($r['hours'][$h]));
+                            // Every line with entries this hour was laid out: no efficiency for it.
+                            $allLayout = $any && $rows->filter(fn ($r) => isset($r['hours'][$h]))->every(fn ($r) => in_array($h, $r['layout'] ?? [], true));
+                        @endphp
+                        <td class="text-center">{{ ! $any ? '' : ($p === 'Output' ? number_format($totals['hours'][$h]) : ($p === 'Efficiency' && $allLayout ? '—' : ($pct($p === 'Efficiency' ? $totals['hour_eff'][$h] : $totals['hour_dhu'][$h]) ?: '0%'))) }}</td>
                     @endforeach
                     <td class="text-right">{{ $p === 'Output' ? number_format($totals['out']) : ($pct($p === 'Efficiency' ? $totals['efficiency'] : $totals['dhu']) ?: '0%') }}</td>
                     @if($loop->first)

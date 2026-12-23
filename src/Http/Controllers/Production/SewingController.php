@@ -68,7 +68,7 @@ class SewingController extends Controller
                 return [$po->id => ['ordered' => (int) $po->sizes->sum('qty'), 'input' => $s['input'], 'wip' => $s['wip'], 'pass' => $s['pass']]];
             }),
             'plans' => SewingPlan::query()->whereDate('plan_date', $date)->get()
-                ->mapWithKeys(fn ($p) => [$p->line_id . '|' . $p->order_po_id => $p->only(['target', 'working_hours', 'smv', 'operators', 'helpers', 'iron_man'])]),
+                ->mapWithKeys(fn ($p) => [$p->line_id . '|' . $p->order_po_id => $p->only(['target', 'working_hours', 'smv', 'operators', 'helpers', 'iron_man']) + ['layout_hours' => $p->layoutHours()]]),
             'defaults' => $pos->mapWithKeys(fn (OrderPo $po) => [$po->id => $lines->mapWithKeys(fn ($l) => [$l->id => $this->board->defaults($po, $l)])]),
             'selectedHour' => (int) $request->query('hour', $this->currentSlot()),
         ];
@@ -162,6 +162,7 @@ class SewingController extends Controller
             'iron_man' => ['nullable', 'integer', 'min:0'],
             'inspected' => ['nullable', 'integer', 'min:0'],
             'pass_qty' => ['nullable', 'integer', 'min:0'],
+            'layout' => ['nullable', 'boolean'],
             'remarks' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -183,10 +184,17 @@ class SewingController extends Controller
 
         $saved = DB::transaction(function () use ($po, $lines, $data) {
             OrderPo::query()->whereKey($po->id)->lockForUpdate()->first();
-            SewingPlan::query()->updateOrCreate(
+            $plan = SewingPlan::query()->updateOrCreate(
                 ['plan_date' => $data['entry_date'], 'line_id' => $data['line_id'], 'order_po_id' => $po->id],
                 collect($data)->only(['target', 'working_hours', 'smv', 'operators', 'helpers'])->all() + ['iron_man' => (int) ($data['iron_man'] ?? 0), 'created_by' => auth()->id()],
             );
+            // Layout ticked: this hour shows "Layout Running" and is left out of target / efficiency; unticked: taken off.
+            $layout = array_values(array_diff($plan->layoutHours(), [(int) $data['hour_slot']]));
+            if (! empty($data['layout'])) {
+                $layout[] = (int) $data['hour_slot'];
+                sort($layout);
+            }
+            $plan->update(['layout_hours' => $layout ?: null]);
             $this->check($po, $lines);
             foreach ($lines as $sizeId => $qty) {
                 Entry::create($qty + [
@@ -200,9 +208,10 @@ class SewingController extends Controller
         });
 
         $hour = ProductionFlow::hourSlots()[$data['hour_slot']];
-        $message = $saved->isEmpty()
+        $message = ($saved->isEmpty()
             ? "Line plan saved ({$hour})."
-            : "{$hour}: output {$saved->sum('pass_qty')}, reject {$saved->sum('reject_qty')}, rework {$saved->sum('rework_qty')} saved.";
+            : "{$hour}: output {$saved->sum('pass_qty')}, reject {$saved->sum('reject_qty')}, rework {$saved->sum('rework_qty')} saved.")
+            . (! empty($data['layout']) ? ' Layout Running marked for this hour.' : '');
 
         // Save & Next Hour: back on the board with the modal open on the next hour.
         return redirect()->route('msfl.production.sewing.index', ['date' => $data['entry_date']] + ($request->boolean('add_another')

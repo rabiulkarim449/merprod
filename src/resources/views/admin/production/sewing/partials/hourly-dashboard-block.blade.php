@@ -38,7 +38,7 @@
                 <td class="text-center">{{ $row['no'] }}</td>
                 <td class="hb-in">{{ $row['label'] }} @if($row['ot'])<span class="hb-ot-tag">OT</span>@endif</td>
                 <td class="hb-in text-center">{{ $num($row['target']) }}</td>
-                <td class="hb-in text-center {{ $row['target'] !== null && $row['output'] !== null && $row['output'] < $row['target'] ? 'hb-low' : '' }}">{{ $num($row['output']) }}</td>
+                <td class="hb-in text-center {{ $row['target'] !== null && $row['output'] !== null && $row['output'] < $row['target'] ? 'hb-low' : '' }}">@if($row['layout'] ?? false)@include('merchandising-sfl::admin.production.sewing.partials.layout-tag', ['small' => true]) @endif{{ $num($row['output']) }}</td>
                 <td class="hb-calc text-center {{ $gapClass($row['gap']) }}">{{ $num($row['gap']) }}</td>
                 <td class="hb-calc text-center">{{ $num($row['cum_target']) }}</td>
                 <td class="hb-calc text-center">{{ $num($row['cum_output']) }}</td>
