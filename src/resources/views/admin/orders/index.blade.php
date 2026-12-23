@@ -62,7 +62,7 @@
             <div class="table-responsive">
                 <table class="table table-bordered table-sm align-middle">
                     <thead>
-                        <tr><th>#</th><th>Order No</th><th>Date</th><th>Buyer</th><th>Buyer Ref</th><th>Season</th><th>PO Lines</th><th>Total Qty</th><th>Total Value</th><th>Merchandiser</th><th>Status</th><th class="text-right">Actions</th></tr>
+                        <tr><th>#</th><th>Order No</th><th>Date</th><th>Buyer</th><th>Style</th><th>Buyer Ref</th><th>Season</th><th>PO Lines</th><th>Total Qty</th><th>Total Value</th><th>Merchandiser</th><th>Status</th><th class="text-right">Actions</th></tr>
                     </thead>
                     <tbody>
                         @forelse($orders as $order)
@@ -79,6 +79,8 @@
                                 </td>
                                 <td>{{ $order->order_date->format('d M Y') }}</td>
                                 <td>{{ $order->buyer->name ?? '-' }}</td>
+                                @php $orderStyles = $order->pos->pluck('style')->filter()->unique('id')->values(); @endphp
+                                <td>{!! $orderStyles->isEmpty() ? '-' : $orderStyles->map(fn ($s) => '<span title="' . e($s->name) . '">' . e($s->style_no) . '</span>')->implode(', ') !!}</td>
                                 <td>{{ $order->buyer_order_ref ?? '-' }}</td>
                                 <td>{{ $order->season->name ?? '-' }}</td>
                                 <td>{{ $order->pos_count }}</td>
@@ -103,7 +105,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="12" class="text-center text-muted">No orders found.</td></tr>
+                            <tr><td colspan="13" class="text-center text-muted">No orders found.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
