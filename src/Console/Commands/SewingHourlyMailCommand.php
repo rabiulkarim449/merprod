@@ -24,6 +24,12 @@ class SewingHourlyMailCommand extends Command
 
         $date = $this->option('date') ? Carbon::parse($this->option('date')) : today();
         $slot = $this->option('hour') !== null ? (int) $this->option('hour') : (int) now()->subHour()->format('G');
+        // Scheduled run: first the earlier hours of today skipped because nothing was entered yet.
+        if ($this->option('hour') === null && ! $this->option('to') && ! $this->option('date')) {
+            foreach ($mail->retryPending($date, $slot) as $retried => $emails) {
+                $this->line("Sewing hourly report {$date->toDateString()} (hour {$retried}, sent late) sent to: " . implode(', ', $emails));
+            }
+        }
         $sent = $mail->send($date, $slot, $this->option('to') ?: null, $this->option('to') ? 'manual' : 'schedule');
 
         $this->line($sent

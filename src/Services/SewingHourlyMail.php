@@ -19,6 +19,9 @@ use Illuminate\Support\Facades\Mail;
  * Recipients: active users with msfl_sewing_hourly_mail.receive (Role page), or the
  * host's Settings > Mail Notifications override when the host has it.
  * One mail per date + hour: a cache mark is taken before sending and dropped if it fails.
+ *
+ * An hour skipped because nothing had been entered for the day yet (output typed in late)
+ * is kept as pending and tried again on every later scheduled run of that day — see retryPending().
  */
 class SewingHourlyMail
 {
@@ -77,7 +80,12 @@ class SewingHourlyMail
         $board = $this->board->rows($date);
         $rows = collect($board['rows'])->reject(fn ($r) => $r['idle'] ?? false);
         if ($rows->isEmpty()) {
-            return $this->skip($date, $slot, $trigger, 'No sewing production on this day.');
+            // Nothing entered yet: try this hour again on the later runs of the day (scheduled only).
+            if ($to === null) {
+                Cache::put($this->pendingKey($date, $slot), true, now()->addDays(2));
+            }
+
+            return $this->skip($date, $slot, $trigger, 'No sewing production on this day (yet) — will try again on the next run.');
         }
         $isOt = $slot >= self::otFrom();
         $hourHasOutput = $rows->contains(fn ($r) => isset($r['hours'][$slot]));
@@ -123,8 +131,39 @@ class SewingHourlyMail
             throw $e;
         }
         $this->log($date, $slot, $trigger, 'sent', $emails);
+        if ($to === null) {
+            Cache::forget($this->pendingKey($date, $slot));
+        }
 
         return $emails;
+    }
+
+    /**
+     * Earlier hours of the day that were skipped for "nothing entered yet": sent now if their day has
+     * production by now. Returns slot => recipients of the ones sent. A failure is logged and left pending.
+     */
+    public function retryPending(Carbon $date, int $beforeSlot): array
+    {
+        $sent = [];
+        foreach (self::mailSlots() as $slot) {
+            if ($slot >= $beforeSlot || ! Cache::has($this->pendingKey($date, $slot))) {
+                continue;
+            }
+            try {
+                if ($emails = $this->send($date, $slot, null, 'retry')) {
+                    $sent[$slot] = $emails;
+                }
+            } catch (\Throwable) {
+                // Logged by send(); stays pending for the next run.
+            }
+        }
+
+        return $sent;
+    }
+
+    private function pendingKey(Carbon $date, int $slot): string
+    {
+        return 'msfl:sewing-hourly-mail-pending:' . $date->toDateString() . ':' . $slot;
     }
 
     private function clean(Collection $emails): Collection
