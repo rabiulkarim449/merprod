@@ -59,7 +59,7 @@
                             </tr>
                         </tbody>
                     </table>
-                    <p class="small text-muted mb-2">One total for the style · color — sewn pieces have no size label yet; sizes are entered again at washing / finishing. Defect = Inspected − Output (fills itself). Defect pieces stay in the line as rework until they pass — enter them as output in a later hour. Leave Inspected empty to save only the line plan. Tick <strong>Layout</strong> when the line was being laid out this hour: it shows <em>Layout Running</em> and the hour is left out of target / efficiency (output can still be entered).</p>
+                    <p class="small text-muted mb-2">One total for the style · color — sewn pieces have no size label yet; sizes are entered again at washing / finishing. Defect = Inspected − Output (fills itself). Defect pieces stay in the line as rework until they pass — enter them as output in a later hour. Output 0 is saved and shows as 0 on the reports; leave Inspected and Output empty to save only the line plan. Tick <strong>Layout</strong> when the line was being laid out this hour: it shows <em>Layout Running</em> and the hour is left out of target / efficiency (output can still be entered).</p>
                     <input type="text" name="remarks" class="form-control form-control-sm" placeholder="Remarks" value="{{ $mine ? old('remarks') : '' }}">
                 </div>
                 <div class="modal-footer">

@@ -168,18 +168,16 @@ class SewingController extends Controller
 
         $po = OrderPo::with('order', 'sizes')->findOrFail($data['order_po_id']);
         // Form: Inspected / Defect / Output as one total (no sizes) — Defect = Inspected − Output, kept as
-        // rework (stays in the line until it passes). Inspected empty = only the line plan is saved.
+        // rework (stays in the line until it passes). Inspected and Output both empty = only the line plan is saved.
+        // A 0 typed in (Output 0, Inspected empty or 0) is saved as a 0 entry, so the reports show 0 for that hour.
         $lines = collect();
-        if (($data['inspected'] ?? null) !== null) {
-            $inspected = (int) $data['inspected'];
+        if (($data['inspected'] ?? null) !== null || ($data['pass_qty'] ?? null) !== null) {
             $pass = (int) ($data['pass_qty'] ?? 0);
+            $inspected = (int) ($data['inspected'] ?? $pass);
             if ($pass > $inspected) {
                 throw ValidationException::withMessages(['pass_qty' => "Output {$pass} can't be more than inspected {$inspected}."]);
             }
-            $qty = ['input_qty' => 0, 'pass_qty' => $pass, 'rework_qty' => $inspected - $pass, 'reject_qty' => 0];
-            if (array_sum($qty) > 0) {
-                $lines = collect([0 => $qty]); // 0 = no size
-            }
+            $lines = collect([0 => ['input_qty' => 0, 'pass_qty' => $pass, 'rework_qty' => $inspected - $pass, 'reject_qty' => 0]]); // 0 = no size
         }
 
         $saved = DB::transaction(function () use ($po, $lines, $data) {
@@ -271,6 +269,10 @@ class SewingController extends Controller
         }
         $errors = [];
         foreach ($lines as $sizeId => $qty) {
+            // An hourly 0 (nothing sewn that hour) takes nothing from any balance — saved as is.
+            if (array_sum($qty) === 0) {
+                continue;
+            }
             // 0 = the hourly output total (no size).
             foreach ($this->flow->validate($po, 'sewing', $qty, null, null, $sizeId ?: null) as $message) {
                 $errors[$sizeId ? "sizes.{$sizeId}" : 'pass_qty'] = $message;
