@@ -104,10 +104,8 @@
     .hb-tv .tv-table tfoot .tv-pos { color: #86efac; }
     .hb-tv .tv-table tbody td.tv-neg { color: #c81e1e; font-weight: 800; font-size: 21px; }
     /* An hour ticked Layout on the Hourly Output. */
-    /* Under the output figure (or alone): small, blue, never red. */
-    .hb-tv .tv-table .tv-layout { display: block; color: #3730a3; font-size: .6em; font-weight: 800; line-height: 1.1; white-space: nowrap; }
-    /* The style laid out now, in the panel's Style field. */
-    .hb-tv .tv-specs strong small.tv-style-layout { color: #3730a3; font-size: 14px; font-weight: 800; white-space: nowrap; }
+    /* Under the output figure (or alone): "Layout- <style>", small, blue, never red; a long name is cut with …. */
+    .hb-tv .tv-table .tv-layout { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; color: #3730a3; font-size: 10px; font-weight: 700; letter-spacing: -.3px; line-height: 1.2; white-space: nowrap; }
     .hb-tv .tv-table tbody td.tv-pos { color: #15803d; font-weight: 800; }
     .hb-tv .tv-notes-box { flex: 1 1 auto; background: #fffdf5; }
     /* Recovery actions under the hour table: Hour | Recovery action | Owner / due */

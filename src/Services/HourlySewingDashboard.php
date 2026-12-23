@@ -283,8 +283,7 @@ class HourlySewingDashboard
         $out = [];
         foreach (collect($blocks)->groupBy(fn ($b) => $b['line']->id) as $group) {
             if ($group->count() === 1) {
-                $one = $group->first();
-                $out[] = $one + ['layout_now' => self::layoutNow($one['hours'], fn ($h) => ($one['hours'][$h]['layout'] ?? false) ? [$one['style']] : [])];
+                $out[] = $group->first();
                 continue;
             }
             $running = $group->reject(fn ($b) => $b['idle']);
@@ -342,25 +341,9 @@ class HourlySewingDashboard
                     ? $running->filter(fn ($b) => $b['hours'][$h]['layout'] ?? false)->pluck('style')->filter()->unique()->implode(', ')
                     : '';
             }
-            $block['layout_now'] = self::layoutNow($block['hours'],
-                fn ($h) => $running->filter(fn ($b) => $b['hours'][$h]['layout'] ?? false)->pluck('style')->all());
             $out[] = $block;
         }
 
         return $out;
-    }
-
-    /**
-     * The style(s) in layout now — at the line's latest hour that has an entry (output or a Layout tick).
-     * A style whose layout is over (output entered since) is no longer listed.
-     *
-     * @param  callable(int): array  $stylesAt
-     * @return array<int, string>
-     */
-    private static function layoutNow(array $hours, callable $stylesAt): array
-    {
-        $latest = collect($hours)->filter(fn ($r) => $r['output'] !== null || ($r['layout'] ?? false))->keys()->max();
-
-        return $latest === null ? [] : array_values(array_unique(array_filter($stylesAt($latest))));
     }
 }

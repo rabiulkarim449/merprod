@@ -46,7 +46,7 @@
                     </div>
                 </div>
                 <div class="tv-specs">
-                    <div><span class="tv-k">Style</span><strong class="{{ $long($b['style']) }}" title="{{ $b['style'] }}">@if(filled($b['style'])){!! collect(explode(',', $b['style']))->map(fn ($st) => trim($st))->unique()->map(fn ($st) => e($st) . (in_array($st, $b['layout_now'] ?? [], true) ? ' <small class="tv-style-layout">(Layout)</small>' : ''))->implode(', ') !!}@else{{ $dash($b['style']) }}@endif</strong></div>
+                    <div><span class="tv-k">Style</span><strong class="{{ $long($b['style']) }}" title="{{ $b['style'] }}">{{ $dash($b['style']) }}</strong></div>
                     <div><span class="tv-k">Color</span><strong class="{{ $long($b['color']) }}" title="{{ $b['color'] }}">{{ $dash($b['color']) }}</strong></div>
                     <div><span class="tv-k">Order Qty</span><strong>{{ $num($b['order_qty']) ?: '—' }}</strong></div>
                     <div><span class="tv-k">Product</span><strong class="{{ $long($b['product']) }}" title="{{ $b['product'] }}">{{ $dash($b['product']) }}</strong></div>
@@ -72,7 +72,7 @@
                         <tr class="{{ $row['ot'] ? 'tv-ot' : '' }} {{ $row['ot'] && $row['output'] === null ? 'tv-idle' : '' }} {{ $nowSlot === $h ? 'tv-now' : '' }}">
                             <th class="tv-slot">{{ date('g', mktime($h, 0)) }}-{{ date('g', mktime($h + 1, 0)) }}@if($row['ot'])<small>OT</small>@endif</th>
                             <td>{{ $plain($row['target']) }}</td>
-                            <td class="tv-out {{ $row['target'] !== null && $row['output'] !== null && $row['output'] < $row['target'] ? 'tv-neg' : '' }}">{{ $plain($row['output']) }}@if($row['layout'] ?? false)<span class="tv-layout" title="Layout Running{{ ($row['layout_styles'] ?? '') !== '' ? ': ' . $row['layout_styles'] : '' }}">Layout</span>@endif</td>
+                            <td class="tv-out {{ $row['target'] !== null && $row['output'] !== null && $row['output'] < $row['target'] ? 'tv-neg' : '' }}">{{ $plain($row['output']) }}@if($row['layout'] ?? false)@php $lst = ($row['layout_styles'] ?? '') !== '' ? $row['layout_styles'] : ($b['style'] ?? ''); @endphp<span class="tv-layout" title="Layout Running{{ $lst !== '' ? ': ' . $lst : '' }}">Layout{{ $lst !== '' ? '- ' . $lst : '' }}</span>@endif</td>
                             <td class="{{ $gapClass($row['gap']) }}">{{ $plainSign($row['gap']) }}</td>
                             <td class="tv-calc">{{ $plain($row['cum_target']) }}</td>
                             <td class="tv-calc">{{ $plain($row['cum_output']) }}</td>
