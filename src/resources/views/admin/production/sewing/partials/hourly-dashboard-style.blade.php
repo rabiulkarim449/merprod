@@ -104,7 +104,8 @@
     .hb-tv .tv-table tfoot .tv-pos { color: #86efac; }
     .hb-tv .tv-table tbody td.tv-neg { color: #c81e1e; font-weight: 800; font-size: 21px; }
     /* An hour ticked Layout on the Hourly Output. */
-    .hb-tv .tv-table .tv-layout { display: inline-block; background: #e0e7ff; color: #3730a3; font-size: .55em; font-weight: 800; line-height: 1.2; padding: 1px 6px; border-radius: 4px; white-space: nowrap; vertical-align: middle; }
+    /* Under the output figure (or alone): small, blue, never red. */
+    .hb-tv .tv-table .tv-layout { display: block; color: #3730a3; font-size: .6em; font-weight: 800; line-height: 1.1; white-space: nowrap; }
     .hb-tv .tv-table tbody td.tv-pos { color: #15803d; font-weight: 800; }
     .hb-tv .tv-notes-box { flex: 1 1 auto; background: #fffdf5; }
     /* Recovery actions under the hour table: Hour | Recovery action | Owner / due */

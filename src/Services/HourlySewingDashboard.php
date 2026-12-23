@@ -309,7 +309,7 @@ class HourlySewingDashboard
             }
 
             $first = $group->first();
-            $out[] = [
+            $block = [
                 'line' => $first['line'],
                 'po' => null,
                 'po_id' => 0,
@@ -335,6 +335,13 @@ class HourlySewingDashboard
             ] + self::markLayout(self::figures($slots, $targets, $outputs, $cells),
                 // An hour any of the line's POs was laid out in.
                 collect(array_keys($slots))->filter(fn ($h) => $running->contains(fn ($b) => $b['hours'][$h]['layout'] ?? false))->values()->all());
+            // Which style(s) were laid out in that hour (the TV's "(Layout)" tooltip).
+            foreach ($block['hours'] as $h => $row) {
+                $block['hours'][$h]['layout_styles'] = ($row['layout'] ?? false)
+                    ? $running->filter(fn ($b) => $b['hours'][$h]['layout'] ?? false)->pluck('style')->filter()->unique()->implode(', ')
+                    : '';
+            }
+            $out[] = $block;
         }
 
         return $out;

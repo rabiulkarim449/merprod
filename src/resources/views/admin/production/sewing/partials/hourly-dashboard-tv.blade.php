@@ -72,7 +72,7 @@
                         <tr class="{{ $row['ot'] ? 'tv-ot' : '' }} {{ $row['ot'] && $row['output'] === null ? 'tv-idle' : '' }} {{ $nowSlot === $h ? 'tv-now' : '' }}">
                             <th class="tv-slot">{{ date('g', mktime($h, 0)) }}-{{ date('g', mktime($h + 1, 0)) }}@if($row['ot'])<small>OT</small>@endif</th>
                             <td>{{ $plain($row['target']) }}</td>
-                            <td class="tv-out {{ $row['target'] !== null && $row['output'] !== null && $row['output'] < $row['target'] ? 'tv-neg' : '' }}">@if($row['layout'] ?? false)<span class="tv-layout">Layout Running</span> @endif{{ $plain($row['output']) }}</td>
+                            <td class="tv-out {{ $row['target'] !== null && $row['output'] !== null && $row['output'] < $row['target'] ? 'tv-neg' : '' }}">{{ $plain($row['output']) }}@if($row['layout'] ?? false)<span class="tv-layout" title="Layout Running{{ ($row['layout_styles'] ?? '') !== '' ? ': ' . $row['layout_styles'] : '' }}">(Layout)</span>@endif</td>
                             <td class="{{ $gapClass($row['gap']) }}">{{ $plainSign($row['gap']) }}</td>
                             <td class="tv-calc">{{ $plain($row['cum_target']) }}</td>
                             <td class="tv-calc">{{ $plain($row['cum_output']) }}</td>
