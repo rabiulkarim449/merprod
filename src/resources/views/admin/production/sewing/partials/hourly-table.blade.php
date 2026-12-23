@@ -75,7 +75,7 @@
                         @endif
                         @php $cell = $row['hours'][$h] ?? null; $isLayout = in_array($h, $row['layout'] ?? [], true); @endphp
                         @if($p === 'Output')
-                            <td class="text-center {{ ! $isLayout && ! in_array($h, $lineFig['layout'] ?? [], true) && $cell && $lineFig['hourly_target'] && ($lineFig['hours'][$h] ?? 0) < $lineFig['hourly_target'] ? 'sew-low' : '' }}">
+                            <td class="text-center {{ ! $isLayout && $cell && $lineFig['hourly_target'] && ($lineFig['hours'][$h] ?? 0) < $lineFig['hourly_target'] ? 'sew-low' : '' }}">
                                 @if($isLayout)
                                     @include('merchandising-sfl::admin.production.sewing.partials.layout-tag', ['small' => true])
                                     @if($cell)<br>{{ $cell['out'] }}@endif
