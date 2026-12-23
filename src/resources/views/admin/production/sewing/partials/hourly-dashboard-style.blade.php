@@ -106,6 +106,8 @@
     /* An hour ticked Layout on the Hourly Output. */
     /* Under the output figure (or alone): small, blue, never red. */
     .hb-tv .tv-table .tv-layout { display: block; color: #3730a3; font-size: .6em; font-weight: 800; line-height: 1.1; white-space: nowrap; }
+    /* The style laid out now, in the panel's Style field. */
+    .hb-tv .tv-specs strong small.tv-style-layout { color: #3730a3; font-size: 14px; font-weight: 800; white-space: nowrap; }
     .hb-tv .tv-table tbody td.tv-pos { color: #15803d; font-weight: 800; }
     .hb-tv .tv-notes-box { flex: 1 1 auto; background: #fffdf5; }
     /* Recovery actions under the hour table: Hour | Recovery action | Owner / due */
