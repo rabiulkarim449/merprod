@@ -37,7 +37,7 @@
                 </div>
             </form>
 
-            <div class="table-responsive">
+            <div class="table-responsive sew-board-wrap">
                 @include('merchandising-sfl::admin.production.sewing.partials.board-table', ['board' => $board, 'slots' => $slots, 'breakHour' => $breakHour])
             </div>
             <p class="small text-muted mb-0">
@@ -60,7 +60,60 @@
     .sew-board .sew-break { background: #fdecec; color: #dc3545; }
     .sew-board .sew-low strong { color: #dc3545; }
     .sew-board tfoot td { font-weight: 700; background: #eef2ff; }
+    /* SL … Line Input stay put while the rest scrolls sideways (left offsets set by the script below). */
+    /* Separate borders (one line per edge): with collapsed borders Chrome paints the scrolled cells' borders over the frozen ones. */
+    .sew-board-wrap .sew-board { border-collapse: separate; border-spacing: 0; border-width: 1px 0 0 1px; }
+    .sew-board-wrap .sew-board > * > tr > * { border-width: 0 1px 1px 0; }
+    .sew-board .sew-freeze { position: sticky; z-index: 2; }
+    .sew-board thead th.sew-freeze { z-index: 3; }
 </style>
+@endpush
+
+@push('js')
+<script>
+// Freeze the board's columns SL … Line Input (the first 9): each cell that starts and ends inside them
+// gets position: sticky and a left offset = the width of the columns before it. Re-measured on resize.
+(function () {
+    const FROZEN = 9;
+    function solid() {
+        for (let i = 0; i < arguments.length; i++) {
+            const c = getComputedStyle(arguments[i]).backgroundColor;
+            if (c && c !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(c)) return c;
+        }
+        return '#fff';
+    }
+    function freeze() {
+        const table = document.querySelector('.sew-board-wrap .sew-board');
+        if (!table) return;
+        const head = table.tHead && table.tHead.rows[0];
+        if (!head || head.cells.length < FROZEN) return;
+        table.querySelectorAll('.sew-freeze').forEach(function (c) { c.classList.remove('sew-freeze', 'sew-freeze-last'); c.style.left = ''; c.style.backgroundColor = ''; c.style.boxShadow = ''; });
+        const left = [0];
+        // Each column's own left edge in the table (exact with collapsed borders), so no gap shows between frozen cells.
+        const base = head.cells[0].getBoundingClientRect().left;
+        for (let i = 1; i < FROZEN; i++) left.push(Math.floor(head.cells[i].getBoundingClientRect().left - base));
+        Array.prototype.forEach.call(table.rows, function (row) {
+            let col = 0;
+            Array.prototype.forEach.call(row.cells, function (cell) {
+                const span = cell.colSpan || 1;
+                if (col + span <= FROZEN) {
+                    cell.style.backgroundColor = '';
+                    cell.classList.add('sew-freeze');
+                    // Opaque, in the colour the theme gives the cell (or its row / table), so scrolled cells hide under it.
+                    cell.style.backgroundColor = solid(cell, row, table);
+                    // Fill the sub-pixel seam to the next frozen cell; the last one gets the dividing line instead.
+                    cell.style.boxShadow = col + span === FROZEN ? 'inset -2px 0 0 #9ca3af' : '2px 0 0 ' + cell.style.backgroundColor;
+                    cell.style.left = left[col] + 'px';
+                    if (col + span === FROZEN) cell.classList.add('sew-freeze-last');
+                }
+                col += span;
+            });
+        });
+    }
+    window.addEventListener('load', freeze);
+    let t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(freeze, 150); });
+})();
+</script>
 @endpush
 
 @can('msfl_prod_entry.add')
