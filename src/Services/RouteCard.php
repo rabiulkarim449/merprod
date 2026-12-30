@@ -17,7 +17,7 @@ use ME\MerchandisingSfl\Models\Size;
  * Figures are the Production Status ones (ProductionFlow::summary), per size and for the PO:
  *   Booking = PO size qty · Cutting = cut · Embroidery = sent / back (part-wise: the most of a part)
  *   Sewing input per size · Sewing Qty = the PO's sewing output (one total, output has no size)
- *   Washing sent / received · Finishing received / output · Shipment = Commercial Invoice qty (total).
+ *   Washing sent / received · Finishing received / output · Packing = packed (output) · Shipment = Commercial Invoice qty (total).
  */
 class RouteCard
 {
@@ -34,6 +34,7 @@ class RouteCard
         'wash_rcvd' => ['Wash Rcvd Qty (If Req)', null],
         'fin_in' => ['Transfer to Finishing Qty', null],
         'fin_qty' => ['Finishing Qty', null],
+        'pack_qty' => ['Packing Qty', null],
         'store' => ['Transfer to Store Qty', null],
         'shipment' => ['Shipment Qty', null],
     ];
@@ -48,6 +49,7 @@ class RouteCard
         'wash_rcvd' => ['washing', 'pass'],
         'fin_in' => ['finishing', 'input'],
         'fin_qty' => ['finishing', 'pass'],
+        'pack_qty' => ['packing', 'pass'],
     ];
 
     public const SIGNS = [
@@ -123,6 +125,7 @@ class RouteCard
             'wash_rcvd' => $entry('washing', 'pass_qty'),
             'fin_in' => $entry('finishing', 'input_qty'),
             'fin_qty' => $entry('finishing', 'pass_qty'),
+            'pack_qty' => $entry('packing', 'pass_qty'),
             'shipment' => InvoiceLine::query()->where('order_po_id', $po->id)->join('msfl_com_invoices as i', 'i.id', '=', 'msfl_com_invoice_lines.invoice_id')
                 ->whereNull('i.deleted_at')->max(\Illuminate\Support\Facades\DB::raw('COALESCE(i.shipment_date, i.invoice_date)')),
             default => null,
