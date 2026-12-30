@@ -217,13 +217,13 @@ class TransferChallans
             foreach ($ok as $po) {
                 $row = $stats->get($po->id);
                 $icons[$po->id][] = match (true) {
-                    ! $row => $this->icon($key, 'none', null, 'Nothing sent yet'),
+                    ! $row => $this->icon($key, 'none', null, 'nothing sent yet'),
                     $row->free > 0 => $this->icon($key, 'open', route('msfl.production.transfer-challans.create', [
                         'transfer' => $key, 'order_po_id' => $po->id,
                         'from' => Carbon::parse($row->d1)->toDateString(), 'to' => Carbon::parse($row->d2)->toDateString(),
-                    ]), $row->free . ' of ' . $row->n . ' entries not on a challan yet — make one'),
-                    $row->challans == 1 => $this->icon($key, 'done', route('msfl.production.transfer-challans.show', $row->challan_id), 'All on a challan — open it'),
-                    default => $this->icon($key, 'done', route('msfl.production.transfer-challans.index', ['transfer' => $key, 'order_po_id' => $po->id]), 'All on ' . $row->challans . ' challans — list them'),
+                    ]), $row->free == $row->n ? 'no challan yet — click to make' : 'challan pending for ' . $row->free . ' of ' . $row->n . ' — click to make'),
+                    $row->challans == 1 => $this->icon($key, 'done', route('msfl.production.transfer-challans.show', $row->challan_id), 'challan done — click to view'),
+                    default => $this->icon($key, 'done', route('msfl.production.transfer-challans.index', ['transfer' => $key, 'order_po_id' => $po->id]), $row->challans . ' challans done — click to see them'),
                 };
             }
         }
@@ -254,10 +254,10 @@ class TransferChallans
                 $challan = $taken->get($key . '|' . $e->id)?->challan;
                 $date = $e->entry_date->toDateString();
                 $icons[$e->id][] = $challan
-                    ? $this->icon($key, 'done', route('msfl.production.transfer-challans.show', $challan->id), 'On challan ' . $challan->challan_no . ' — open it')
+                    ? $this->icon($key, 'done', route('msfl.production.transfer-challans.show', $challan->id), 'challan ' . $challan->challan_no . ' — click to view')
                     : $this->icon($key, 'open', route('msfl.production.transfer-challans.create', array_filter([
                         'transfer' => $key, 'order_po_id' => $e->order_po_id, 'from' => $date, 'to' => $date, 'line_id' => $e->line_id,
-                    ])), 'Not on a challan yet — make one');
+                    ])), 'no challan yet — click to make');
             }
         }
 
@@ -274,55 +274,68 @@ class TransferChallans
             'state' => $state,
             'url' => $url,
             'short' => mb_substr($t['from'], 0, 1) . '→' . mb_substr($t['to'], 0, 1),
-            'title' => self::label($key) . ' challan: ' . $note,
+            'title' => self::label($key) . ': ' . $note,
         ];
     }
 
     /** Makes a challan from the picked candidate keys (comma-separated entry ids); its date is the last entry's. */
     public function create(string $key, OrderPo $po, string $from, string $to, ?int $lineId, array $picked, ?string $remarks): TransferChallan
     {
+        return DB::transaction(function () use ($key, $po, $from, $to, $lineId, $picked, $remarks) {
+            OrderPo::query()->whereKey($po->id)->lockForUpdate()->first();
+            $draft = $this->draft($key, $po, $from, $to, $lineId, $picked, $remarks);
+
+            $challan = TransferChallan::create(collect($draft->getAttributes())->only(['transfer', 'challan_date', 'order_po_id', 'remarks', 'created_by'])->all()
+                + ['challan_no' => TransferChallan::nextNo(Carbon::parse($draft->challan_date))]);
+            foreach ($draft->items as $item) {
+                $challan->items()->create($item->getAttributes());
+            }
+
+            return $challan;
+        });
+    }
+
+    /**
+     * The challan the picked rows would make, not saved (no number, items not stored) — for Preview,
+     * and what create() saves. Same checks as making it: rows of this transfer / style / dates, not on a challan.
+     */
+    public function draft(string $key, OrderPo $po, string $from, string $to, ?int $lineId, array $picked, ?string $remarks): TransferChallan
+    {
         $t = self::TYPES[$key];
         $ids = collect($picked)->flatMap(fn ($k) => explode(',', (string) $k))->map(fn ($id) => (int) $id)->filter()->unique()->values();
         if ($ids->isEmpty()) {
             throw ValidationException::withMessages(['picked' => 'Tick at least one row.']);
         }
+        $entries = $this->entryQuery($key, $po, $from, $to, $lineId)->whereIn('id', $ids)->get();
+        if ($entries->count() !== $ids->count()) {
+            throw ValidationException::withMessages(['picked' => 'Some rows are not entries of this transfer, style and dates any more — open the page again.']);
+        }
+        $taken = TransferChallanItem::query()->where('transfer', $key)->whereIn('entry_id', $ids)->with('challan:id,challan_no')->get();
+        if ($taken->isNotEmpty()) {
+            throw ValidationException::withMessages(['picked' => 'Already on challan ' . $taken->pluck('challan.challan_no')->filter()->unique()->implode(', ') . '.']);
+        }
 
-        return DB::transaction(function () use ($key, $t, $po, $from, $to, $lineId, $ids, $remarks) {
-            OrderPo::query()->whereKey($po->id)->lockForUpdate()->first();
-            $entries = $this->entryQuery($key, $po, $from, $to, $lineId)->whereIn('id', $ids)->get();
-            if ($entries->count() !== $ids->count()) {
-                throw ValidationException::withMessages(['picked' => 'Some rows are not entries of this transfer, style and dates any more — open the page again.']);
-            }
-            $taken = TransferChallanItem::query()->where('transfer', $key)->whereIn('entry_id', $ids)->with('challan:id,challan_no')->get();
-            if ($taken->isNotEmpty()) {
-                throw ValidationException::withMessages(['picked' => 'Already on challan ' . $taken->pluck('challan.challan_no')->filter()->unique()->implode(', ') . '.']);
-            }
-            $date = $entries->max(fn ($e) => $e->entry_date->format('Y-m-d'));
+        $challan = new TransferChallan([
+            'challan_no' => 'PREVIEW',
+            'transfer' => $key,
+            'challan_date' => $entries->max(fn ($e) => $e->entry_date->format('Y-m-d')),
+            'order_po_id' => $po->id,
+            'remarks' => $remarks,
+            'created_by' => auth()->id(),
+        ]);
+        $challan->setRelation('items', $entries->map(fn ($e) => new TransferChallanItem([
+            'transfer' => $key,
+            'entry_id' => $e->id,
+            'entry_date' => $e->entry_date,
+            'hour_slot' => $t['hourly'] ? $e->hour_slot : null,
+            'size_id' => $e->size_id,
+            'line_id' => $e->line_id,
+            'part_name' => $e->part_name,
+            'qty' => (int) $e->{$t['col']},
+            'remarks' => $e->remarks,
+        ]))->pipe(fn ($c) => new \Illuminate\Database\Eloquent\Collection($c->all())));
 
-            $challan = TransferChallan::create([
-                'challan_no' => TransferChallan::nextNo(Carbon::parse($date)),
-                'transfer' => $key,
-                'challan_date' => $date,
-                'order_po_id' => $po->id,
-                'remarks' => $remarks,
-                'created_by' => auth()->id(),
-            ]);
-            foreach ($entries as $e) {
-                $challan->items()->create([
-                    'transfer' => $key,
-                    'entry_id' => $e->id,
-                    'entry_date' => $e->entry_date,
-                    'hour_slot' => $t['hourly'] ? $e->hour_slot : null,
-                    'size_id' => $e->size_id,
-                    'line_id' => $e->line_id,
-                    'part_name' => $e->part_name,
-                    'qty' => (int) $e->{$t['col']},
-                    'remarks' => $e->remarks,
-                ]);
-            }
-
-            return $challan;
-        });
+        return $challan;
     }
 
     /**

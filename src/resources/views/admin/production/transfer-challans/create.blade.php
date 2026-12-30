@@ -118,6 +118,7 @@
                                         <input type="text" name="remarks" maxlength="255" class="form-control form-control-sm">
                                     </div>
                                     <div class="col-md-6 mb-2">
+                                        <button type="submit" formaction="{{ route('msfl.production.transfer-challans.preview') }}" formtarget="_blank" class="btn btn-sm ui-act ui-act-view" title="Preview: the challan as it would print, not saved"><i class="fa-solid fa-eye"></i> Preview</button>
                                         <button type="submit" class="btn btn-sm ui-act ui-act-save" title="Make Challan"><i class="fa-solid fa-file-circle-plus"></i> Make Challan</button>
                                         <span class="small text-muted ml-2">Tick one row for one transfer's challan, or several for one challan of them all.</span>
                                     </div>

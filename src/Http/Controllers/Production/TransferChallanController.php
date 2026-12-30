@@ -100,6 +100,33 @@ class TransferChallanController extends Controller
     {
         $this->authorize(self::P . 'add');
 
+        [$data, $po] = $this->picked($request);
+        if ($problem = $this->challans->routeProblem($po, $data['transfer'])) {
+            return back()->with('error', $problem);
+        }
+        $challan = $this->challans->create($data['transfer'], $po, $data['from'], $data['to'], $data['line_id'] ?? null, $data['picked'], $data['remarks'] ?? null);
+
+        return redirect()->route('msfl.production.transfer-challans.show', $challan)
+            ->with('success', "Challan {$challan->challan_no} made: " . number_format($challan->items()->sum('qty')) . ' pcs.');
+    }
+
+    /** The challan the ticked rows would make, printed as it would come out — not saved, no number. */
+    public function preview(Request $request): View|RedirectResponse
+    {
+        $this->authorize(self::P . 'add');
+
+        [$data, $po] = $this->picked($request);
+        if ($problem = $this->challans->routeProblem($po, $data['transfer'])) {
+            return back()->with('error', $problem);
+        }
+        $draft = $this->challans->draft($data['transfer'], $po, $data['from'], $data['to'], $data['line_id'] ?? null, $data['picked'], $data['remarks'] ?? null);
+
+        return view('merchandising-sfl::admin.production.transfer-challans.print', $this->challans->paper($draft) + ['preview' => true]);
+    }
+
+    /** The ticked rows of the New Challan form, checked, and their PO. */
+    private function picked(Request $request): array
+    {
         $data = $request->validate([
             'transfer' => ['required', Rule::in(array_keys(TransferChallans::TYPES))],
             'order_po_id' => ['required', Rule::exists('msfl_order_pos', 'id')],
@@ -111,14 +138,7 @@ class TransferChallanController extends Controller
             'remarks' => ['nullable', 'string', 'max:255'],
         ], ['picked.required' => 'Tick at least one row.']);
 
-        $po = OrderPo::findOrFail($data['order_po_id']);
-        if ($problem = $this->challans->routeProblem($po, $data['transfer'])) {
-            return back()->with('error', $problem);
-        }
-        $challan = $this->challans->create($data['transfer'], $po, $data['from'], $data['to'], $data['line_id'] ?? null, $data['picked'], $data['remarks'] ?? null);
-
-        return redirect()->route('msfl.production.transfer-challans.show', $challan)
-            ->with('success', "Challan {$challan->challan_no} made: " . number_format($challan->items()->sum('qty')) . ' pcs.');
+        return [$data, OrderPo::findOrFail($data['order_po_id'])];
     }
 
     /** From – to dates of the search (an old ?date= link → that one day); today when not given, swapped when reversed. */

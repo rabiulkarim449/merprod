@@ -239,6 +239,7 @@ Route::middleware($route['middleware'] ?? ['web', 'auth'])
                 Route::get('/', 'index')->name('index')->middleware(HideBuyers::class);
                 Route::get('create', 'create')->name('create');
                 Route::post('/', 'store')->name('store');
+                Route::post('preview', 'preview')->name('preview');
                 Route::post('settings', 'settings')->name('settings');
                 Route::get('{transferChallan}', 'show')->whereNumber('transferChallan')->name('show');
                 Route::get('{transferChallan}/print', 'print')->whereNumber('transferChallan')->name('print');
