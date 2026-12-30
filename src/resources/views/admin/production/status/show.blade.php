@@ -16,8 +16,11 @@
     <div class="card mb-3">
         <div class="card-header d-flex justify-content-between align-items-center">
             <h4 class="mb-0">Production — {{ $po->label() }}</h4>
+            <div class="d-flex flex-wrap gap-1">
+            <a href="{{ route('msfl.production.status.route-card', $po) }}" class="btn btn-sm ui-act ui-act-nav" title="Route Card"><i class="fa-solid fa-route"></i> Route Card</a>
             @include('merchandising-sfl::admin.partials.print-button')
             <a href="{{ route('msfl.production.status.index') }}" class="btn btn-sm ui-act ui-act-back" title="Back"><i class="fa-solid fa-arrow-left"></i> Back</a>
+            </div>
         </div>
         <div class="card-body">
             <div class="row">

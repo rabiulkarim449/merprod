@@ -166,6 +166,8 @@ Route::middleware($route['middleware'] ?? ['web', 'auth'])
         Route::prefix('production')->name('production.')->group(function () {
             Route::get('status', [StatusController::class, 'index'])->name('status.index')->middleware(HideBuyers::class);
             Route::get('status/{po}', [StatusController::class, 'show'])->name('status.show')->middleware(HideBuyers::class);
+            Route::get('status/{po}/route-card', [StatusController::class, 'routeCard'])->name('status.route-card')->middleware(HideBuyers::class);
+            Route::get('status/{po}/route-card/print', [StatusController::class, 'routeCard'])->name('status.route-card.print')->middleware(HideBuyers::class);
 
             Route::resource('requisitions', FabricRequisitionController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update']);
             Route::resource('cuttings', CuttingController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);

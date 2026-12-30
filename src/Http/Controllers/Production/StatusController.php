@@ -59,4 +59,13 @@ class StatusController extends Controller
                 : collect(),
         ]);
     }
+
+    /** The PO's Route Card (the factory's sheet): every hand-over from booking to shipment, size by size. */
+    public function routeCard(OrderPo $po, \ME\MerchandisingSfl\Services\RouteCard $card): View
+    {
+        $this->authorize('msfl_prod_status.list');
+        abort_unless(OrderPo::query()->whereKey($po->id)->exists(), 404);
+
+        return view('merchandising-sfl::admin.production.status.route-card', $card->build($po) + ['printMode' => request()->routeIs('*.route-card.print')]);
+    }
 }
