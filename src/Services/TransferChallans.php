@@ -127,33 +127,36 @@ class TransferChallans
         return null;
     }
 
-    /** The entries a transfer reads for a style on a date (one line only when given). */
-    private function entryQuery(string $key, OrderPo $po, string $date, ?int $lineId)
+    /** The entries a transfer reads between two dates (one style / one line only when given). */
+    private function entryQuery(string $key, ?OrderPo $po, string $from, string $to, ?int $lineId)
     {
         $t = self::TYPES[$key];
 
         return Entry::query()->where('stage', $t['stage'])->where('kind', 'production')
-            ->where('order_po_id', $po->id)->whereDate('entry_date', $date)->where($t['col'], '>', 0)
+            ->when($po, fn ($q) => $q->where('order_po_id', $po->id))
+            ->whereDate('entry_date', '>=', $from)->whereDate('entry_date', '<=', $to)->where($t['col'], '>', 0)
             ->when($t['hourly'], fn ($q) => $q->whereNotNull('hour_slot'))
             ->when($lineId, fn ($q) => $q->where('line_id', $lineId));
     }
 
     /**
-     * What can go on a challan: one row per save (entries saved together), or per hour · line for
-     * hourly transfers. Each: key (entry ids), label, sizes [size_id(0 = no size) => pcs], total,
-     * line, part, remarks, and taken (the challan it is already on).
+     * What can go on a challan: one row per save (entries saved together), or per date · hour · line
+     * for hourly transfers. Each: po (order_po_id), key (entry ids), date, label, sizes
+     * [size_id(0 = no size) => pcs], total, line, part, remarks, and taken (the challan it is already on).
+     * No style given → every style's rows (the caller keeps only styles whose route takes the transfer).
      */
-    public function candidates(string $key, OrderPo $po, string $date, ?int $lineId = null): Collection
+    public function candidates(string $key, ?OrderPo $po, string $from, string $to, ?int $lineId = null): Collection
     {
         $t = self::TYPES[$key];
-        $entries = $this->entryQuery($key, $po, $date, $lineId)->with('line')->orderBy('hour_slot')->orderBy('id')->get();
+        $entries = $this->entryQuery($key, $po, $from, $to, $lineId)->with('line')
+            ->orderBy('entry_date')->orderBy('hour_slot')->orderBy('id')->get();
         $taken = TransferChallanItem::query()->where('transfer', $key)->whereIn('entry_id', $entries->pluck('id'))
             ->with('challan:id,challan_no')->get()->keyBy('entry_id');
         $hours = ProductionFlow::hourSlots();
 
         $groups = $t['hourly']
-            ? $entries->groupBy(fn ($e) => $e->hour_slot . '|' . $e->line_id)
-            : $entries->groupBy(fn ($e) => $e->created_by . '|' . $e->created_at?->format('Y-m-d H:i:s') . '|' . $e->line_id . '|' . $e->part_name);
+            ? $entries->groupBy(fn ($e) => $e->order_po_id . '|' . $e->entry_date->format('Y-m-d') . '|' . $e->hour_slot . '|' . $e->line_id)
+            : $entries->groupBy(fn ($e) => $e->order_po_id . '|' . $e->created_by . '|' . $e->created_at?->format('Y-m-d H:i:s') . '|' . $e->line_id . '|' . $e->part_name);
 
         return $groups->map(function (Collection $g) use ($t, $taken, $hours) {
             $first = $g->first();
@@ -164,7 +167,9 @@ class TransferChallans
             $takenBy = $g->map(fn ($e) => $taken->get($e->id)?->challan)->filter()->unique('id')->values();
 
             return [
+                'po' => (int) $first->order_po_id,
                 'key' => $g->pluck('id')->implode(','),
+                'date' => $first->entry_date,
                 'label' => $t['hourly'] ? ($hours[$first->hour_slot] ?? $first->hour_slot) : 'Saved ' . $first->created_at?->format('h:i A'),
                 'hour' => $first->hour_slot,
                 'line' => $first->line?->name,
@@ -177,8 +182,8 @@ class TransferChallans
         })->values();
     }
 
-    /** Makes a challan from the picked candidate keys (comma-separated entry ids). */
-    public function create(string $key, OrderPo $po, string $date, ?int $lineId, array $picked, ?string $remarks): TransferChallan
+    /** Makes a challan from the picked candidate keys (comma-separated entry ids); its date is the last entry's. */
+    public function create(string $key, OrderPo $po, string $from, string $to, ?int $lineId, array $picked, ?string $remarks): TransferChallan
     {
         $t = self::TYPES[$key];
         $ids = collect($picked)->flatMap(fn ($k) => explode(',', (string) $k))->map(fn ($id) => (int) $id)->filter()->unique()->values();
@@ -186,16 +191,17 @@ class TransferChallans
             throw ValidationException::withMessages(['picked' => 'Tick at least one row.']);
         }
 
-        return DB::transaction(function () use ($key, $t, $po, $date, $lineId, $ids, $remarks) {
+        return DB::transaction(function () use ($key, $t, $po, $from, $to, $lineId, $ids, $remarks) {
             OrderPo::query()->whereKey($po->id)->lockForUpdate()->first();
-            $entries = $this->entryQuery($key, $po, $date, $lineId)->whereIn('id', $ids)->get();
+            $entries = $this->entryQuery($key, $po, $from, $to, $lineId)->whereIn('id', $ids)->get();
             if ($entries->count() !== $ids->count()) {
-                throw ValidationException::withMessages(['picked' => 'Some rows are not entries of this transfer, style and date any more — open the page again.']);
+                throw ValidationException::withMessages(['picked' => 'Some rows are not entries of this transfer, style and dates any more — open the page again.']);
             }
             $taken = TransferChallanItem::query()->where('transfer', $key)->whereIn('entry_id', $ids)->with('challan:id,challan_no')->get();
             if ($taken->isNotEmpty()) {
                 throw ValidationException::withMessages(['picked' => 'Already on challan ' . $taken->pluck('challan.challan_no')->filter()->unique()->implode(', ') . '.']);
             }
+            $date = $entries->max(fn ($e) => $e->entry_date->format('Y-m-d'));
 
             $challan = TransferChallan::create([
                 'challan_no' => TransferChallan::nextNo(Carbon::parse($date)),
@@ -225,7 +231,8 @@ class TransferChallans
 
     /**
      * A challan's paper: size columns (the style's sizes, then any other), rows and totals.
-     * Rows: hourly → one per hour of the sewing day (empty hours too, break left out);
+     * Rows: hourly → one per hour of the sewing day (empty hours too, break left out); hourly over
+     *       more than one day → one per date · hour that has output;
      *       others → one per date · line · part.
      */
     public function paper(TransferChallan $challan): array
@@ -240,9 +247,16 @@ class TransferChallans
         $manyLines = $lineNames->count() > 1;
 
         $rows = [];
-        if ($challan->isHourly()) {
+        $hours = ProductionFlow::hourSlots();
+        if ($challan->isHourly() && $items->pluck('entry_date')->map->format('Y-m-d')->unique()->count() > 1) {
+            foreach ($items->sortBy(fn ($i) => $i->entry_date->format('Ymd') . '|' . $i->hour_slot)
+                ->groupBy(fn ($i) => $i->entry_date->format('Y-m-d') . '|' . $i->hour_slot) as $group) {
+                $first = $group->first();
+                $rows[] = $this->row($first->entry_date->format('d-M') . ' ' . ($hours[$first->hour_slot] ?? $first->hour_slot), $group, $manyLines);
+            }
+        } elseif ($challan->isHourly()) {
             $byHour = $items->groupBy('hour_slot');
-            foreach (ProductionFlow::hourSlots() as $h => $label) {
+            foreach ($hours as $h => $label) {
                 if ($h === ProductionFlow::breakHour() && ! $byHour->has($h)) {
                     continue;
                 }

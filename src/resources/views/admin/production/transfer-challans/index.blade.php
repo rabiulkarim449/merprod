@@ -83,7 +83,7 @@
                     </tbody>
                 </table>
             </div>
-            <p class="small text-muted mt-2 mb-0">A challan is made from entries already saved (Line Input, Hourly Output, Embroidery / Washing send and receive, Receive in Finishing) — press <strong>New Challan</strong>, pick the transfer, style and date, tick the rows. Print gives two copies of it on one A4 landscape page, one for each section.</p>
+            <p class="small text-muted mt-2 mb-0">A challan is made from entries already saved (Line Input, Hourly Output, Embroidery / Washing send and receive, Receive in Finishing) — press <strong>New Challan</strong>, pick the transfer and dates (from – to; all styles or one), tick the rows of a style. Print gives two copies of it on one A4 landscape page, one for each section.</p>
             {{ $challans->links('pagination::bootstrap-5') }}
         </div>
     </div>

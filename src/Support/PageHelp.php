@@ -734,8 +734,8 @@ class PageHelp
                 'title' => 'Transfer Challan',
                 'what' => 'এক section থেকে আরেক section-এ মাল দেওয়ার <strong>challan</strong> — হাতে লিখতে হয় না, আগে দেওয়া entry থেকেই তৈরি হয়। Cutting → Embroidery / Embroidery → Cutting, Cutting → Sewing, Sewing → Washing, Washing → Finishing, Sewing → Finishing। Print-এ এক A4 landscape পাতায় একই challan-এর <strong>দুই কপি</strong> — মাঝের ডটেড লাইনে কেটে এক কপি এক section-এর।',
                 'steps' => [
-                    '<strong>New Challan</strong> চাপুন, <strong>Transfer</strong>, <strong>Style · Color</strong>, <strong>Date</strong> (Sewing হলে চাইলে Line) দিয়ে <strong>Show</strong>।',
-                    'ওই দিনের entry-গুলো row হয়ে আসে — একটা save = একটা row; Hourly হলে প্রতি ঘণ্টা এক row। একটা row টিক দিলে এক transfer-এর challan, সব টিক দিলে দিনের challan।',
+                    '<strong>New Challan</strong> চাপুন, <strong>Transfer</strong> আর তারিখ <strong>From – To</strong> দিয়ে <strong>Show</strong>। <strong>Style · Color</strong> না দিলে (All styles) সব style আসে; Sewing হলে চাইলে Line।',
+                    'ওই তারিখগুলোর entry row হয়ে আসে, style ধরে আলাদা টেবিলে — একটা save = একটা row; Hourly হলে প্রতি দিন · ঘণ্টা এক row। এক challan-এ একটাই style: যে style-এর challan, তার টেবিলে row টিক দিয়ে তার নিচের Make Challan। একটা row টিক দিলে এক transfer-এর challan, কয়েকটা টিক দিলে সেগুলো মিলে এক challan।',
                     '<strong>Make Challan</strong> চাপলে Challan No পায় (TC + তারিখ + ক্রম)। একটা entry একবারই challan-এ যায় — যেটা আগেই challan-এ গেছে সেটার পাশে challan নম্বর দেখায়।',
                     '<strong>Sewing → Finishing / Washing (Hourly)</strong>: Sewing-এর hourly output থেকে, প্রতি ঘণ্টার মোট (sewing output-এ size নেই)। Size-wise দিনের challan: <strong>Sewing → Finishing</strong> (Receive in Finishing থেকে) বা <strong>Sewing → Washing</strong> (Send to Washing থেকে)।',
                     '<strong>Settings</strong>: Embroidery / Washing In-house না Outside — Outside হলে challan-এ "OUTSIDE" লেখা থাকে।',

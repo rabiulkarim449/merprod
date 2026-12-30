@@ -2,6 +2,7 @@
 
 namespace ME\MerchandisingSfl\Http\Controllers\Production;
 
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -51,39 +52,47 @@ class TransferChallanController extends Controller
         ]);
     }
 
-    /** Pick transfer, style, date (and line) → the rows that can go on the challan, ticked. */
+    /**
+     * Pick transfer, dates from – to, style (or all styles) and line → the rows that can go on a
+     * challan, one table per style (a challan holds one style), free rows ticked.
+     */
     public function create(Request $request): View
     {
         $this->authorize(self::P . 'add');
 
         $key = array_key_exists((string) $request->transfer, TransferChallans::TYPES) ? $request->transfer : null;
         $po = $request->filled('order_po_id') ? OrderPo::with(['order.buyer', 'style', 'color', 'sizes.size'])->find($request->integer('order_po_id')) : null;
-        $date = $request->filled('date') ? (string) $request->date : now()->toDateString();
+        [$from, $to] = $this->range($request);
         $lineId = $request->integer('line_id') ?: null;
 
         $problem = null;
-        $candidates = collect();
-        $cols = [];
-        if ($key && $po) {
-            $problem = $this->challans->routeProblem($po, $key);
+        $groups = collect();
+        if ($key) {
+            $problem = $po ? $this->challans->routeProblem($po, $key) : null;
             if (! $problem) {
-                $candidates = $this->challans->candidates($key, $po, $date, $lineId);
-                $sizeIds = $candidates->flatMap(fn ($c) => array_keys($c['sizes']))->unique();
-                $sizes = Size::displaySort($po->sizes->pluck('size')->filter()->merge(Size::query()->whereIn('id', $sizeIds)->get())->unique('id'));
-                $cols = $sizes->pluck('name', 'id')->all();
+                $candidates = $this->challans->candidates($key, $po, $from, $to, $lineId);
+                $pos = OrderPo::with(['order.buyer', 'style', 'color', 'sizes.size'])->whereIn('id', $candidates->pluck('po')->unique())->get()->keyBy('id');
+                $groups = $candidates->groupBy('po')
+                    ->filter(fn ($rows, $poId) => $pos->has($poId) && ! $this->challans->routeProblem($pos[$poId], $key))
+                    ->map(function ($rows, $poId) use ($pos) {
+                        $sizeIds = $rows->flatMap(fn ($c) => array_keys($c['sizes']))->unique();
+                        $sizes = Size::displaySort($pos[$poId]->sizes->pluck('size')->filter()->merge(Size::query()->whereIn('id', $sizeIds)->get())->unique('id'));
+
+                        return ['po' => $pos[$poId], 'rows' => $rows->values(), 'cols' => $sizes->pluck('name', 'id')->all()];
+                    })->values();
             }
         }
 
         return view('merchandising-sfl::admin.production.transfer-challans.create', [
             'key' => $key,
             'po' => $po,
-            'date' => $date,
+            'from' => $from,
+            'to' => $to,
             'lineId' => $lineId,
             'pos' => Lookups::productionPos(),
             'lines' => Lookups::lines(),
             'problem' => $problem,
-            'candidates' => $candidates,
-            'cols' => $cols,
+            'groups' => $groups,
         ]);
     }
 
@@ -94,7 +103,8 @@ class TransferChallanController extends Controller
         $data = $request->validate([
             'transfer' => ['required', Rule::in(array_keys(TransferChallans::TYPES))],
             'order_po_id' => ['required', Rule::exists('msfl_order_pos', 'id')],
-            'date' => ['required', 'date'],
+            'from' => ['required', 'date'],
+            'to' => ['required', 'date', 'after_or_equal:from'],
             'line_id' => ['nullable', 'integer'],
             'picked' => ['required', 'array'],
             'picked.*' => ['string', 'max:5000'],
@@ -105,10 +115,20 @@ class TransferChallanController extends Controller
         if ($problem = $this->challans->routeProblem($po, $data['transfer'])) {
             return back()->with('error', $problem);
         }
-        $challan = $this->challans->create($data['transfer'], $po, $data['date'], $data['line_id'] ?? null, $data['picked'], $data['remarks'] ?? null);
+        $challan = $this->challans->create($data['transfer'], $po, $data['from'], $data['to'], $data['line_id'] ?? null, $data['picked'], $data['remarks'] ?? null);
 
         return redirect()->route('msfl.production.transfer-challans.show', $challan)
             ->with('success', "Challan {$challan->challan_no} made: " . number_format($challan->items()->sum('qty')) . ' pcs.');
+    }
+
+    /** From – to dates of the search (an old ?date= link → that one day); today when not given, swapped when reversed. */
+    private function range(Request $request): array
+    {
+        $day = fn ($v) => rescue(fn () => Carbon::parse((string) $v)->toDateString(), null, false);
+        $from = $day($request->input('from', $request->input('date'))) ?? now()->toDateString();
+        $to = $day($request->input('to', $request->input('date'))) ?? $from;
+
+        return $from <= $to ? [$from, $to] : [$to, $from];
     }
 
     public function show(TransferChallan $transferChallan): View
