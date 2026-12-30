@@ -32,17 +32,17 @@ class TransferChallans
         'cutting_embroidery' => [
             'from' => 'Cutting', 'to' => 'Embroidery', 'stage' => 'embroidery', 'col' => 'input_qty', 'hourly' => false,
             'source' => 'Embroidery → Send to Embroidery', 'pair' => 'embroidery_cutting', 'outside' => 'embroidery',
-            'sign' => [['Cutting Incharge', 'Cutting Manager', 'Planning Manager'], ['Embroidery Incharge', 'Embroidery Manager', 'PM']],
+            'sign' => [['Cutting Incharge', 'Cutting Manager'], ['Planning Manager', 'PM'], ['Embroidery Incharge', 'Embroidery Manager']],
         ],
         'embroidery_cutting' => [
             'from' => 'Embroidery', 'to' => 'Cutting', 'stage' => 'embroidery', 'col' => 'pass_qty', 'hourly' => false,
             'source' => 'Embroidery → Return to Cutting', 'pair' => 'cutting_embroidery', 'outside' => 'embroidery',
-            'sign' => [['Cutting Incharge', 'Cutting Manager', 'Planning Manager'], ['Embroidery Incharge', 'Embroidery Manager', 'PM']],
+            'sign' => [['Cutting Incharge', 'Cutting Manager'], ['Planning Manager', 'PM'], ['Embroidery Incharge', 'Embroidery Manager']],
         ],
         'cutting_sewing' => [
             'from' => 'Cutting', 'to' => 'Sewing', 'stage' => 'sewing', 'col' => 'input_qty', 'hourly' => false,
             'source' => 'Sewing → Line Input',
-            'sign' => [['Cutting Incharge', 'Cutting Manager', 'Planning Manager'], ['Sewing Inputman', 'Line Chief/ Incharge', 'PM']],
+            'sign' => [['Cutting Incharge', 'Cutting Manager'], ['Planning Manager', 'PM'], ['Sewing Inputman', 'Line Chief/ Incharge']],
         ],
         'sewing_washing_hourly' => [
             'from' => 'Sewing', 'to' => 'Washing', 'stage' => 'sewing', 'col' => 'pass_qty', 'hourly' => true, 'next' => 'washing',
