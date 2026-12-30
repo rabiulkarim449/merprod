@@ -7,7 +7,7 @@
     .tc-date, .tc-no { width: 30%; font-size: 10.5px; }
     .tc-no { text-align: right; }
     .tc-title { display: flex; align-items: center; gap: 4px; }
-    .tc-boxes { border-right: 1px solid #000; border-radius: 0 6px 6px 0; padding-right: 5px; font-size: 9.5px; line-height: 1.35; }
+    .tc-boxes { border-right: 1px solid #000; padding-right: 6px; margin-right: 2px; font-size: 9.5px; line-height: 1.35; }
     .tc-box { display: inline-block; width: 10px; height: 10px; border: 1px solid #000; font-size: 9px; line-height: 9px; text-align: center; vertical-align: -1px; }
     .tc-brace { font-size: 10px; text-align: center; }
     .tc-out { display: inline-block; border: 1px solid #000; padding: 0 4px; font-weight: 700; letter-spacing: .5px; }
