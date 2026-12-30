@@ -90,6 +90,8 @@ return [
         // Pieces per operator per day: List = report / card, Create = the Entry page, Edit / Delete = change / clear a saved day,
         // Full Screen = the slideshow of operator cards (TV), Settings = slideshow + zone settings.
         'msfl_operator_production' => ['label' => 'Operator Production', 'permissions' => ['list' => 'List', 'add' => 'Create', 'edit' => 'Edit', 'delete' => 'Delete', 'fullscreen' => 'Full Screen', 'settings' => 'Settings', 'all' => 'All']],
+        // Transfer Challan (section → section): List = list / view / print, Create = make one, Settings = Embroidery / Washing In-house or Outside.
+        'msfl_transfer_challan' => ['label' => 'Transfer Challan', 'permissions' => ['list' => 'List', 'add' => 'Create', 'delete' => 'Delete', 'settings' => 'Settings', 'all' => 'All']],
         // 'approve' = record the buyer's approval (freezes the figures) / re-open.
         'msfl_final_packing_list' => ['label' => 'Final Packing List', 'permissions' => $crud + ['approve' => 'Buyer Approved / Re-open']],
     ],

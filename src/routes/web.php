@@ -232,6 +232,17 @@ Route::middleware($route['middleware'] ?? ['web', 'auth'])
                 Route::get('entries', [EntryController::class, 'index'])->defaults('stage', 'sewing')->name('entries');
             });
 
+            // Transfer Challan: section → section paper made from saved entries (two copies per A4 landscape print).
+            Route::prefix('transfer-challans')->name('transfer-challans.')->controller(\ME\MerchandisingSfl\Http\Controllers\Production\TransferChallanController::class)->group(function () {
+                Route::get('/', 'index')->name('index')->middleware(HideBuyers::class);
+                Route::get('create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::post('settings', 'settings')->name('settings');
+                Route::get('{transferChallan}', 'show')->whereNumber('transferChallan')->name('show');
+                Route::get('{transferChallan}/print', 'print')->whereNumber('transferChallan')->name('print');
+                Route::delete('{transferChallan}', 'destroy')->whereNumber('transferChallan')->name('destroy');
+            });
+
             Route::prefix('{stage}')->whereIn('stage', array_keys(ProductionFlow::STAGES))->name('entries.')->group(function () {
                 Route::get('/', [EntryController::class, 'index'])->name('index');
                 Route::get('create', [EntryController::class, 'create'])->name('create');

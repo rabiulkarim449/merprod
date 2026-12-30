@@ -730,6 +730,21 @@ class PageHelp
                 + $stage('Buyer QC', '<strong>Buyer QC</strong> — তৈরি পোশাকের (ready product) QC, Finishing শেষ হওয়া pcs Packing-এর আগে buyer-এর মান অনুযায়ী check। এটা step-wise QC (Production → QC) থেকে আলাদা। Pass হওয়া pcs-ই Packing নিতে পারে; alter / rework ঠিক হলে Production → Rework → Buyer QC card-এ দিন।', 'Finishing', 'Packing', 'ধরুন 950 input, 945 pass, 5 reject (stain)।'),
             'production.entries.packing' => $stage('Packing', 'Polybag, carton-এ ভরা। <strong>Receive in Packing</strong> আর <strong>Packed (Output)</strong> আলাদা entry; size-এর table, <strong>Fill all</strong>। Packed qty-ই Inventory-র <strong>Finish Store</strong>-এ receive করা যায় (তার বেশি না)।', 'Buyer QC', 'Inventory → Finish Store receive', '945 pcs packed → Inventory-তে সর্বোচ্চ 945 pcs Finish Store-এ receive করা যাবে।'),
 
+            'production.transfer-challans' => [
+                'title' => 'Transfer Challan',
+                'what' => 'এক section থেকে আরেক section-এ মাল দেওয়ার <strong>challan</strong> — হাতে লিখতে হয় না, আগে দেওয়া entry থেকেই তৈরি হয়। Cutting → Embroidery / Embroidery → Cutting, Cutting → Sewing, Sewing → Washing, Washing → Finishing, Sewing → Finishing। Print-এ এক A4 landscape পাতায় একই challan-এর <strong>দুই কপি</strong> — মাঝের ডটেড লাইনে কেটে এক কপি এক section-এর।',
+                'steps' => [
+                    '<strong>New Challan</strong> চাপুন, <strong>Transfer</strong>, <strong>Style · Color</strong>, <strong>Date</strong> (Sewing হলে চাইলে Line) দিয়ে <strong>Show</strong>।',
+                    'ওই দিনের entry-গুলো row হয়ে আসে — একটা save = একটা row; Hourly হলে প্রতি ঘণ্টা এক row। একটা row টিক দিলে এক transfer-এর challan, সব টিক দিলে দিনের challan।',
+                    '<strong>Make Challan</strong> চাপলে Challan No পায় (TC + তারিখ + ক্রম)। একটা entry একবারই challan-এ যায় — যেটা আগেই challan-এ গেছে সেটার পাশে challan নম্বর দেখায়।',
+                    '<strong>Sewing → Finishing / Washing (Hourly)</strong>: Sewing-এর hourly output থেকে, প্রতি ঘণ্টার মোট (sewing output-এ size নেই)। Size-wise দিনের challan: <strong>Sewing → Finishing</strong> (Receive in Finishing থেকে) বা <strong>Sewing → Washing</strong> (Send to Washing থেকে)।',
+                    '<strong>Settings</strong>: Embroidery / Washing In-house না Outside — Outside হলে challan-এ "OUTSIDE" লেখা থাকে।',
+                ],
+                'example' => 'Cutting থেকে Line 1-এ 142 pcs input (S 22, M 51 …) → Transfer: Cutting → Sewing, তারিখ দিয়ে Show → row টিক → Make Challan → Print: দুই কপি, Cutting আর Sewing একটা করে রাখে।',
+                'before' => 'Line Input / Hourly Output / Embroidery, Washing, Finishing entry',
+                'after' => 'Print (2 কপি)',
+                'actions' => ['create' => 'Transfer, Style · Color, Date দিয়ে <strong>Show</strong> চাপুন, তারপর যে row-গুলো challan-এ যাবে টিক দিয়ে <strong>Make Challan</strong>।', 'show' => '<strong>Print</strong> চাপলে এক পাতায় দুই কপি আসে। Delete করলে entry-গুলো আবার নতুন challan-এ দেওয়া যায় (নম্বরটা আর দেওয়া হয় না)।'],
+            ],
             'production.qc' => [
                 'title' => 'QC (step-wise)',
                 'what' => 'প্রতিটা step-এর নিজের QC — Cutting, Embroidery, Sewing, Washing, Finishing। ওই step-এর pass হওয়া pcs check করে কত <strong>Pass</strong> আর কত <strong>Reject</strong> দিন। এখানে rework নেই — rework <strong>Production → Rework</strong>-এ আলাদা। (তৈরি পোশাকের QC <strong>Buyer QC</strong> আলাদা মেনু।)',

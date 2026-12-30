@@ -1,0 +1,154 @@
+<?php
+
+namespace ME\MerchandisingSfl\Http\Controllers\Production;
+
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use ME\MerchandisingSfl\Http\Controllers\Controller;
+use ME\MerchandisingSfl\Models\OrderPo;
+use ME\MerchandisingSfl\Models\Size;
+use ME\MerchandisingSfl\Models\Production\TransferChallan;
+use ME\MerchandisingSfl\Services\ProductionFlow;
+use ME\MerchandisingSfl\Services\TransferChallans;
+use ME\MerchandisingSfl\Support\Lookups;
+
+/**
+ * Production → Transfer Challan: list, make one from saved entries (one save, a whole day,
+ * or the hours of a day), view, print (two copies on one A4 landscape), delete, and the
+ * In-house / Outside setting of Embroidery and Washing.
+ * Permissions: msfl_transfer_challan.list / add / delete / settings.
+ */
+class TransferChallanController extends Controller
+{
+    private const P = 'msfl_transfer_challan.';
+
+    public function __construct(private readonly TransferChallans $challans)
+    {
+    }
+
+    public function index(Request $request): View
+    {
+        $this->authorize(self::P . 'list');
+
+        $challans = TransferChallan::query()
+            ->with(['orderPo.order.buyer', 'orderPo.style', 'orderPo.color', 'creator', 'items.line'])
+            ->withSum('items as total_qty', 'qty')
+            ->when($request->filled('transfer'), fn ($q) => $q->where('transfer', $request->transfer))
+            ->when($request->filled('order_po_id'), fn ($q) => $q->where('order_po_id', $request->order_po_id))
+            ->when($request->filled('from'), fn ($q) => $q->whereDate('challan_date', '>=', $request->from))
+            ->when($request->filled('to'), fn ($q) => $q->whereDate('challan_date', '<=', $request->to))
+            ->when($request->filled('q'), fn ($q) => $q->where('challan_no', 'like', '%' . trim($request->q) . '%'))
+            ->latest('challan_date')->latest('id')
+            ->paginate($this->perPage(25))->withQueryString();
+
+        return view('merchandising-sfl::admin.production.transfer-challans.index', [
+            'challans' => $challans,
+            'pos' => Lookups::productionPos(),
+            'outside' => TransferChallans::outside(),
+        ]);
+    }
+
+    /** Pick transfer, style, date (and line) → the rows that can go on the challan, ticked. */
+    public function create(Request $request): View
+    {
+        $this->authorize(self::P . 'add');
+
+        $key = array_key_exists((string) $request->transfer, TransferChallans::TYPES) ? $request->transfer : null;
+        $po = $request->filled('order_po_id') ? OrderPo::with(['order.buyer', 'style', 'color', 'sizes.size'])->find($request->integer('order_po_id')) : null;
+        $date = $request->filled('date') ? (string) $request->date : now()->toDateString();
+        $lineId = $request->integer('line_id') ?: null;
+
+        $problem = null;
+        $candidates = collect();
+        $cols = [];
+        if ($key && $po) {
+            $problem = $this->challans->routeProblem($po, $key);
+            if (! $problem) {
+                $candidates = $this->challans->candidates($key, $po, $date, $lineId);
+                $sizeIds = $candidates->flatMap(fn ($c) => array_keys($c['sizes']))->unique();
+                $sizes = Size::displaySort($po->sizes->pluck('size')->filter()->merge(Size::query()->whereIn('id', $sizeIds)->get())->unique('id'));
+                $cols = $sizes->pluck('name', 'id')->all();
+            }
+        }
+
+        return view('merchandising-sfl::admin.production.transfer-challans.create', [
+            'key' => $key,
+            'po' => $po,
+            'date' => $date,
+            'lineId' => $lineId,
+            'pos' => Lookups::productionPos(),
+            'lines' => Lookups::lines(),
+            'problem' => $problem,
+            'candidates' => $candidates,
+            'cols' => $cols,
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $this->authorize(self::P . 'add');
+
+        $data = $request->validate([
+            'transfer' => ['required', Rule::in(array_keys(TransferChallans::TYPES))],
+            'order_po_id' => ['required', Rule::exists('msfl_order_pos', 'id')],
+            'date' => ['required', 'date'],
+            'line_id' => ['nullable', 'integer'],
+            'picked' => ['required', 'array'],
+            'picked.*' => ['string', 'max:5000'],
+            'remarks' => ['nullable', 'string', 'max:255'],
+        ], ['picked.required' => 'Tick at least one row.']);
+
+        $po = OrderPo::findOrFail($data['order_po_id']);
+        if ($problem = $this->challans->routeProblem($po, $data['transfer'])) {
+            return back()->with('error', $problem);
+        }
+        $challan = $this->challans->create($data['transfer'], $po, $data['date'], $data['line_id'] ?? null, $data['picked'], $data['remarks'] ?? null);
+
+        return redirect()->route('msfl.production.transfer-challans.show', $challan)
+            ->with('success', "Challan {$challan->challan_no} made: " . number_format($challan->items()->sum('qty')) . ' pcs.');
+    }
+
+    public function show(TransferChallan $transferChallan): View
+    {
+        $this->authorize(self::P . 'list');
+
+        return view('merchandising-sfl::admin.production.transfer-challans.show', $this->challans->paper($transferChallan));
+    }
+
+    /** Two copies of the same challan side by side on one A4 landscape page (cut on the dashed line). */
+    public function print(TransferChallan $transferChallan): View
+    {
+        $this->authorize(self::P . 'list');
+
+        return view('merchandising-sfl::admin.production.transfer-challans.print', $this->challans->paper($transferChallan));
+    }
+
+    /** Deleting frees its entries for another challan; the number is not given again. */
+    public function destroy(TransferChallan $transferChallan): RedirectResponse
+    {
+        $this->authorize(self::P . 'delete');
+
+        DB::transaction(function () use ($transferChallan) {
+            $transferChallan->items()->delete();
+            $transferChallan->delete();
+        });
+
+        return redirect()->route('msfl.production.transfer-challans.index')->with('success', "Challan {$transferChallan->challan_no} deleted.");
+    }
+
+    /** In-house / Outside of Embroidery and Washing. */
+    public function settings(Request $request): RedirectResponse
+    {
+        $this->authorize(self::P . 'settings');
+
+        $data = $request->validate(['outside' => ['nullable', 'array'], 'outside.*' => [Rule::in(array_keys(TransferChallans::OUTSIDE_STAGES))]]);
+        TransferChallans::saveOutside($data['outside'] ?? []);
+
+        $out = collect(TransferChallans::outside())->filter()->keys()->map(fn ($s) => ProductionFlow::label($s));
+
+        return back()->with('success', 'Settings saved: ' . ($out->isEmpty() ? 'everything In-house.' : $out->implode(', ') . ' Outside, the rest In-house.'));
+    }
+}

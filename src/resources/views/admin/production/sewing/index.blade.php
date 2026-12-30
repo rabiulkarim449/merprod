@@ -18,6 +18,9 @@
                     <button type="button" class="btn btn-sm ui-act ui-act-hourly-output" data-sew-modal="hourly" title="Hourly Output"><i class="fa-solid fa-clock"></i> Hourly Output</button>
                 @endcan
                 <a href="{{ route('msfl.production.sewing.entries', ['from' => $date->toDateString(), 'to' => $date->toDateString()]) }}" class="btn btn-sm ui-act ui-act-nav" title="Entries"><i class="fa-solid fa-list"></i> Entries</a>
+                @can('msfl_transfer_challan.add')
+                    <a href="{{ route('msfl.production.transfer-challans.create', ['transfer' => 'cutting_sewing', 'date' => $date->toDateString(), 'line_id' => request('line_id')]) }}" class="btn btn-sm ui-act ui-act-nav" title="Transfer Challan"><i class="fa-solid fa-truck-ramp-box"></i> Challan</a>
+                @endcan
                 <a href="{{ route('msfl.production.hourly-report.index', request()->only('date', 'line_id')) }}" class="btn btn-sm ui-act ui-act-report" title="Hourly Report"><i class="fa-solid fa-chart-column"></i> Hourly Report</a>
                 <a href="{{ route('msfl.production.sewing.print', request()->only('date', 'line_id')) }}" target="_blank" class="btn btn-sm ui-act ui-act-print" title="Print"><i class="fa-solid fa-print"></i> Print</a>
             </div>

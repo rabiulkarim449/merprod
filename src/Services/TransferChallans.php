@@ -1,0 +1,292 @@
+<?php
+
+namespace ME\MerchandisingSfl\Services;
+
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use ME\MerchandisingSfl\Models\OrderPo;
+use ME\MerchandisingSfl\Models\ReportInput;
+use ME\MerchandisingSfl\Models\Size;
+use ME\MerchandisingSfl\Models\Production\Entry;
+use ME\MerchandisingSfl\Models\Production\TransferChallan;
+use ME\MerchandisingSfl\Models\Production\TransferChallanItem;
+
+/**
+ * Production → Transfer Challan: the paper for pieces handed from one section to the next,
+ * made from entries already saved (nothing about the entries or their balances changes).
+ *
+ *   transfer key => from, to, the entries it reads (stage + column), hourly or not,
+ *                   the stage whose In-house / Outside setting applies, signatures.
+ *
+ * A challan holds the entries picked on its page: one save (one transfer), all of a day,
+ * or the hours of a day (sewing output, one total per hour — sewing output has no size).
+ * An entry's pieces go on one challan of a transfer only; the challan keeps a copy of its rows.
+ */
+class TransferChallans
+{
+    private const SEW_SIGN = [['Sewing Supervisor', 'Line Chief/ Incharge'], ['Factory Manager', 'Planning Manager']];
+
+    public const TYPES = [
+        'cutting_embroidery' => [
+            'from' => 'Cutting', 'to' => 'Embroidery', 'stage' => 'embroidery', 'col' => 'input_qty', 'hourly' => false,
+            'source' => 'Embroidery → Send to Embroidery', 'pair' => 'embroidery_cutting', 'outside' => 'embroidery',
+            'sign' => [['Cutting Incharge', 'Cutting Manager', 'Planning Manager'], ['Embroidery Incharge', 'Embroidery Manager', 'PM']],
+        ],
+        'embroidery_cutting' => [
+            'from' => 'Embroidery', 'to' => 'Cutting', 'stage' => 'embroidery', 'col' => 'pass_qty', 'hourly' => false,
+            'source' => 'Embroidery → Return to Cutting', 'pair' => 'cutting_embroidery', 'outside' => 'embroidery',
+            'sign' => [['Cutting Incharge', 'Cutting Manager', 'Planning Manager'], ['Embroidery Incharge', 'Embroidery Manager', 'PM']],
+        ],
+        'cutting_sewing' => [
+            'from' => 'Cutting', 'to' => 'Sewing', 'stage' => 'sewing', 'col' => 'input_qty', 'hourly' => false,
+            'source' => 'Sewing → Line Input',
+            'sign' => [['Cutting Incharge', 'Cutting Manager', 'Planning Manager'], ['Sewing Inputman', 'Line Chief/ Incharge', 'PM']],
+        ],
+        'sewing_washing_hourly' => [
+            'from' => 'Sewing', 'to' => 'Washing', 'stage' => 'sewing', 'col' => 'pass_qty', 'hourly' => true, 'next' => 'washing',
+            'source' => 'Sewing → Hourly Output (one total per hour)', 'outside' => 'washing',
+            'sign' => [...self::SEW_SIGN, ['Washing Incharge', 'QC Inc/ Manager']],
+        ],
+        'sewing_washing' => [
+            'from' => 'Sewing', 'to' => 'Washing', 'stage' => 'washing', 'col' => 'input_qty', 'hourly' => false,
+            'source' => 'Washing → Send to Washing', 'outside' => 'washing',
+            'sign' => [...self::SEW_SIGN, ['Washing Incharge', 'QC Inc/ Manager']],
+        ],
+        'washing_finishing' => [
+            'from' => 'Washing', 'to' => 'Finishing', 'stage' => 'washing', 'col' => 'pass_qty', 'hourly' => false,
+            'source' => 'Washing → Receive from Washing', 'outside' => 'washing',
+            'sign' => [['Washing Incharge', 'Washing Manager'], ['Factory Manager', 'Planning Manager'], ['Finishing Incharge', 'QC Inc/ Manager']],
+        ],
+        'sewing_finishing_hourly' => [
+            'from' => 'Sewing', 'to' => 'Finishing', 'stage' => 'sewing', 'col' => 'pass_qty', 'hourly' => true, 'next' => 'finishing',
+            'source' => 'Sewing → Hourly Output (one total per hour)',
+            'sign' => [...self::SEW_SIGN, ['Finishing Incharge', 'QC Inc/ Manager']],
+        ],
+        'sewing_finishing' => [
+            'from' => 'Sewing', 'to' => 'Finishing', 'stage' => 'finishing', 'col' => 'input_qty', 'hourly' => false, 'previous' => 'sewing',
+            'source' => 'Finishing → Receive in Finishing',
+            'sign' => [...self::SEW_SIGN, ['Finishing Incharge', 'QC Inc/ Manager']],
+        ],
+    ];
+
+    /** Stages that can be done outside the factory (Settings). */
+    public const OUTSIDE_STAGES = ['embroidery' => 'Embroidery', 'washing' => 'Washing'];
+
+    private const SETTINGS_REPORT = '_production_settings';
+
+    public function __construct(private readonly ProductionFlow $flow)
+    {
+    }
+
+    public static function label(string $key): string
+    {
+        $t = self::TYPES[$key] ?? null;
+
+        return $t ? $t['from'] . ' → ' . $t['to'] . ($t['hourly'] ? ' (Hourly)' : '') : $key;
+    }
+
+    /** stage => true when it is done outside the factory. Every stage is In-house until set. */
+    public static function outside(): array
+    {
+        $saved = ReportInput::query()->where('report', self::SETTINGS_REPORT)->where('row_key', 'outside')->pluck('value', 'field')->all();
+
+        return collect(self::OUTSIDE_STAGES)->map(fn ($l, $stage) => ($saved[$stage] ?? '') === '1')->all();
+    }
+
+    public static function saveOutside(array $stages): void
+    {
+        foreach (array_keys(self::OUTSIDE_STAGES) as $stage) {
+            ReportInput::put(self::SETTINGS_REPORT, 'outside', $stage, in_array($stage, $stages, true) ? '1' : null);
+        }
+    }
+
+    public static function isOutside(string $key): bool
+    {
+        $stage = self::TYPES[$key]['outside'] ?? null;
+
+        return $stage && (self::outside()[$stage] ?? false);
+    }
+
+    /** Why the style doesn't take this transfer (its route), or null when it does. */
+    public function routeProblem(OrderPo $po, string $key): ?string
+    {
+        $t = self::TYPES[$key];
+        $route = $this->flow->route($po);
+        if (! in_array($t['stage'], $route, true)) {
+            return 'This style has no ' . ProductionFlow::label($t['stage']) . ' on its route.';
+        }
+        if (! empty($t['next']) && $this->flow->next($po, 'sewing') !== $t['next']) {
+            return 'This style goes Sewing → ' . ProductionFlow::label((string) $this->flow->next($po, 'sewing')) . ', not → ' . $t['to'] . '.';
+        }
+        if (! empty($t['previous']) && $this->flow->previous($po, $t['stage']) !== $t['previous']) {
+            return 'This style comes to ' . $t['to'] . ' from ' . ProductionFlow::label((string) $this->flow->previous($po, $t['stage'])) . ', not from ' . $t['from'] . '.';
+        }
+
+        return null;
+    }
+
+    /** The entries a transfer reads for a style on a date (one line only when given). */
+    private function entryQuery(string $key, OrderPo $po, string $date, ?int $lineId)
+    {
+        $t = self::TYPES[$key];
+
+        return Entry::query()->where('stage', $t['stage'])->where('kind', 'production')
+            ->where('order_po_id', $po->id)->whereDate('entry_date', $date)->where($t['col'], '>', 0)
+            ->when($t['hourly'], fn ($q) => $q->whereNotNull('hour_slot'))
+            ->when($lineId, fn ($q) => $q->where('line_id', $lineId));
+    }
+
+    /**
+     * What can go on a challan: one row per save (entries saved together), or per hour · line for
+     * hourly transfers. Each: key (entry ids), label, sizes [size_id(0 = no size) => pcs], total,
+     * line, part, remarks, and taken (the challan it is already on).
+     */
+    public function candidates(string $key, OrderPo $po, string $date, ?int $lineId = null): Collection
+    {
+        $t = self::TYPES[$key];
+        $entries = $this->entryQuery($key, $po, $date, $lineId)->with('line')->orderBy('hour_slot')->orderBy('id')->get();
+        $taken = TransferChallanItem::query()->where('transfer', $key)->whereIn('entry_id', $entries->pluck('id'))
+            ->with('challan:id,challan_no')->get()->keyBy('entry_id');
+        $hours = ProductionFlow::hourSlots();
+
+        $groups = $t['hourly']
+            ? $entries->groupBy(fn ($e) => $e->hour_slot . '|' . $e->line_id)
+            : $entries->groupBy(fn ($e) => $e->created_by . '|' . $e->created_at?->format('Y-m-d H:i:s') . '|' . $e->line_id . '|' . $e->part_name);
+
+        return $groups->map(function (Collection $g) use ($t, $taken, $hours) {
+            $first = $g->first();
+            $sizes = [];
+            foreach ($g as $e) {
+                $sizes[(int) $e->size_id] = ($sizes[(int) $e->size_id] ?? 0) + (int) $e->{$t['col']};
+            }
+            $takenBy = $g->map(fn ($e) => $taken->get($e->id)?->challan)->filter()->unique('id')->values();
+
+            return [
+                'key' => $g->pluck('id')->implode(','),
+                'label' => $t['hourly'] ? ($hours[$first->hour_slot] ?? $first->hour_slot) : 'Saved ' . $first->created_at?->format('h:i A'),
+                'hour' => $first->hour_slot,
+                'line' => $first->line?->name,
+                'part' => $first->part_name,
+                'remarks' => $g->pluck('remarks')->filter()->unique()->implode('; '),
+                'sizes' => $sizes,
+                'total' => array_sum($sizes),
+                'taken' => $takenBy,
+            ];
+        })->values();
+    }
+
+    /** Makes a challan from the picked candidate keys (comma-separated entry ids). */
+    public function create(string $key, OrderPo $po, string $date, ?int $lineId, array $picked, ?string $remarks): TransferChallan
+    {
+        $t = self::TYPES[$key];
+        $ids = collect($picked)->flatMap(fn ($k) => explode(',', (string) $k))->map(fn ($id) => (int) $id)->filter()->unique()->values();
+        if ($ids->isEmpty()) {
+            throw ValidationException::withMessages(['picked' => 'Tick at least one row.']);
+        }
+
+        return DB::transaction(function () use ($key, $t, $po, $date, $lineId, $ids, $remarks) {
+            OrderPo::query()->whereKey($po->id)->lockForUpdate()->first();
+            $entries = $this->entryQuery($key, $po, $date, $lineId)->whereIn('id', $ids)->get();
+            if ($entries->count() !== $ids->count()) {
+                throw ValidationException::withMessages(['picked' => 'Some rows are not entries of this transfer, style and date any more — open the page again.']);
+            }
+            $taken = TransferChallanItem::query()->where('transfer', $key)->whereIn('entry_id', $ids)->with('challan:id,challan_no')->get();
+            if ($taken->isNotEmpty()) {
+                throw ValidationException::withMessages(['picked' => 'Already on challan ' . $taken->pluck('challan.challan_no')->filter()->unique()->implode(', ') . '.']);
+            }
+
+            $challan = TransferChallan::create([
+                'challan_no' => TransferChallan::nextNo(Carbon::parse($date)),
+                'transfer' => $key,
+                'challan_date' => $date,
+                'order_po_id' => $po->id,
+                'remarks' => $remarks,
+                'created_by' => auth()->id(),
+            ]);
+            foreach ($entries as $e) {
+                $challan->items()->create([
+                    'transfer' => $key,
+                    'entry_id' => $e->id,
+                    'entry_date' => $e->entry_date,
+                    'hour_slot' => $t['hourly'] ? $e->hour_slot : null,
+                    'size_id' => $e->size_id,
+                    'line_id' => $e->line_id,
+                    'part_name' => $e->part_name,
+                    'qty' => (int) $e->{$t['col']},
+                    'remarks' => $e->remarks,
+                ]);
+            }
+
+            return $challan;
+        });
+    }
+
+    /**
+     * A challan's paper: size columns (the style's sizes, then any other), rows and totals.
+     * Rows: hourly → one per hour of the sewing day (empty hours too, break left out);
+     *       others → one per date · line · part.
+     */
+    public function paper(TransferChallan $challan): array
+    {
+        $challan->loadMissing(['items.size', 'items.line', 'orderPo.order.buyer', 'orderPo.style.productType', 'orderPo.color', 'orderPo.sizes.size', 'creator']);
+        $po = $challan->orderPo;
+        $items = $challan->items;
+
+        $sizes = Size::displaySort(($po?->sizes->pluck('size') ?? collect())->filter()->merge($items->pluck('size')->filter())->unique('id'))->values();
+        $cols = $sizes->pluck('name', 'id')->all();
+        $lineNames = $items->pluck('line.name')->filter()->unique()->values();
+        $manyLines = $lineNames->count() > 1;
+
+        $rows = [];
+        if ($challan->isHourly()) {
+            $byHour = $items->groupBy('hour_slot');
+            foreach (ProductionFlow::hourSlots() as $h => $label) {
+                if ($h === ProductionFlow::breakHour() && ! $byHour->has($h)) {
+                    continue;
+                }
+                $group = $byHour->get($h, collect());
+                $rows[] = $this->row($label, $group, $manyLines);
+            }
+        } else {
+            foreach ($items->sortBy(fn ($i) => $i->entry_date->format('Ymd') . '|' . $i->line?->name . '|' . $i->part_name)
+                ->groupBy(fn ($i) => $i->entry_date->format('Y-m-d') . '|' . $i->line_id . '|' . $i->part_name) as $group) {
+                $rows[] = $this->row($group->first()->entry_date->format('d-M-y'), $group, $manyLines);
+            }
+        }
+
+        $totals = [];
+        foreach ($items as $i) {
+            $totals[(int) $i->size_id] = ($totals[(int) $i->size_id] ?? 0) + $i->qty;
+        }
+
+        return [
+            'challan' => $challan,
+            'type' => $challan->type(),
+            'po' => $po,
+            'cols' => $cols,
+            'rows' => $rows,
+            'totals' => $totals,
+            'total' => $items->sum('qty'),
+            'lines' => $lineNames->implode(', '),
+            'item' => $po?->style?->name ?: ($po?->style?->productType?->name ?? ''),
+            'outside' => self::isOutside($challan->transfer),
+        ];
+    }
+
+    private function row(string $label, Collection $group, bool $manyLines): array
+    {
+        $sizes = [];
+        foreach ($group as $i) {
+            $sizes[(int) $i->size_id] = ($sizes[(int) $i->size_id] ?? 0) + $i->qty;
+        }
+        $notes = collect([
+            $manyLines ? $group->pluck('line.name')->filter()->unique()->implode(', ') : null,
+            $group->pluck('part_name')->filter()->unique()->implode(', '),
+            $group->pluck('remarks')->filter()->unique()->implode('; '),
+        ])->filter()->implode(' · ');
+
+        return ['label' => $label, 'sizes' => $sizes, 'total' => array_sum($sizes), 'remarks' => $notes];
+    }
+}

@@ -115,6 +115,7 @@ return [
                     ['title' => 'Final Packing List', 'icon' => 'fa-solid fa-clipboard-list', 'icon_color' => 'text-primary', 'permission' => 'msfl_final_packing_list', 'route' => "$base/production/final-packing-lists"],
                 ['title' => 'QC', 'icon' => 'fa-solid fa-magnifying-glass', 'icon_color' => 'text-primary', 'permission' => 'msfl_prod_entry', 'route' => "$base/production/qc"],
                 ['title' => 'Rework', 'icon' => 'fa-solid fa-rotate-left', 'icon_color' => 'text-primary', 'permission' => 'msfl_prod_entry', 'route' => "$base/production/rework"],
+                ['title' => 'Transfer Challan', 'icon' => 'fa-solid fa-truck-ramp-box', 'icon_color' => 'text-primary', 'permission' => 'msfl_transfer_challan', 'route' => "$base/production/transfer-challans"],
                 [
                     'title' => 'Reports',
                     'icon' => 'fa-solid fa-chart-pie',
