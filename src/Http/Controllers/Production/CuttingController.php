@@ -12,6 +12,7 @@ use ME\MerchandisingSfl\Http\Controllers\Controller;
 use ME\MerchandisingSfl\Models\OrderPo;
 use ME\MerchandisingSfl\Models\Production\Cutting;
 use ME\MerchandisingSfl\Models\Size;
+use ME\MerchandisingSfl\Services\TransferChallans;
 use ME\MerchandisingSfl\Services\DocumentNumberService;
 use ME\MerchandisingSfl\Support\Lookups;
 
@@ -34,7 +35,11 @@ class CuttingController extends Controller
             ->when($request->filled('order_po_id'), fn ($q) => $q->where('order_po_id', $request->order_po_id))
             ->latest('id')->paginate($this->perPage(20))->withQueryString();
 
-        return view('merchandising-sfl::admin.production.cuttings.index', ['cuttings' => $cuttings, 'pos' => Lookups::productionPos()]);
+        return view('merchandising-sfl::admin.production.cuttings.index', [
+            'cuttings' => $cuttings,
+            'pos' => Lookups::productionPos(),
+            'challanIcons' => app(TransferChallans::class)->poIcons('cutting', $cuttings->getCollection()->pluck('orderPo')->filter()->unique('id')->values()),
+        ]);
     }
 
     public function create(Request $request): View

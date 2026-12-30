@@ -1,4 +1,8 @@
-{{-- props: entries, showStage (bool), showPo (bool) --}}
+{{-- props: entries, showStage (bool), showPo (bool), challanIcons (optional: TransferChallans::entryIcons — entry id => Challan icons) --}}
+@php
+    $challanIcons = $challanIcons ?? [];
+    $showActions = auth()->user()?->canany([\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY, 'msfl_prod_entry.delete']) || ! empty($challanIcons);
+@endphp
 @php use ME\MerchandisingSfl\Services\ProductionFlow; @endphp
 <table class="table table-bordered table-sm align-middle mb-0">
     <thead>
@@ -9,7 +13,7 @@
             <th>Size</th><th>Part</th><th>Line</th>
             <th class="text-right">In</th><th class="text-right">Pass</th><th class="text-right">Rework</th><th class="text-right">Reject</th>
             <th>Defects (part · machine · defect · pcs)</th><th>Remarks</th><th>By</th>
-            @canany([\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY, 'msfl_prod_entry.delete'])<th class="text-right">Actions</th>@endcanany
+            @if($showActions)<th class="text-right">Actions</th>@endif
         </tr>
     </thead>
     <tbody>
@@ -39,8 +43,9 @@
                 </td>
                 <td>{{ $entry->remarks }}</td>
                 <td>{{ $entry->creator->name ?? '-' }}</td>
-                @canany([\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY, 'msfl_prod_entry.delete'])
+                @if($showActions)
                     <td class="text-right">
+                        @include('merchandising-sfl::admin.production.transfer-challans.partials.icons', ['icons' => $challanIcons[$entry->id] ?? []])
                         @can(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY)
                             {{-- Production entries: the stage's edit page; QC / Rework entries: their own. --}}
                             <a href="{{ $entry->kind === 'production' ? route('msfl.production.entries.edit', ['stage' => $entry->stage, 'entry' => $entry]) : route('msfl.production.' . $entry->kind . '.edit', $entry) }}" class="btn-custom ui-act ui-act-edit" title="Edit"><i class="fa-solid fa-pen-to-square"></i></a>
@@ -50,7 +55,7 @@
                                 data-action="{{ $entry->kind !== 'production' ? route('msfl.production.' . $entry->kind . '.destroy', $entry) : route('msfl.production.entries.destroy', ['stage' => $entry->stage, 'entry' => $entry]) }}" title="Delete"><i class="fa-solid fa-trash"></i></button>
                         @endcan
                     </td>
-                @endcanany
+                @endif
             </tr>
         @empty
             <tr><td colspan="16" class="text-center text-muted">No entries yet.</td></tr>

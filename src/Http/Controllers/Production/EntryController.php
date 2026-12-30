@@ -12,6 +12,7 @@ use ME\MerchandisingSfl\Http\Controllers\Controller;
 use ME\MerchandisingSfl\Models\OrderPo;
 use ME\MerchandisingSfl\Models\Production\Entry;
 use ME\MerchandisingSfl\Models\Size;
+use ME\MerchandisingSfl\Services\TransferChallans;
 use ME\MerchandisingSfl\Services\ProductionFlow;
 use ME\MerchandisingSfl\Support\Lookups;
 
@@ -39,6 +40,7 @@ class EntryController extends Controller
             return view('merchandising-sfl::admin.production.entries.index', [
                 'stage' => $stage,
                 'entries' => $entries,
+                'challanIcons' => app(TransferChallans::class)->entryIcons($entries->getCollection()),
                 'pos' => Lookups::productionPos(),
             ]);
         }
@@ -57,6 +59,7 @@ class EntryController extends Controller
             'stage' => $stage,
             'groups' => $groups,
             'poModels' => $poModels,
+            'challanIcons' => app(TransferChallans::class)->poIcons($stage, $poModels->values()),
             'pos' => Lookups::productionPos(),
         ]);
     }
@@ -108,6 +111,7 @@ class EntryController extends Controller
             'stage' => $stage,
             'po' => $orderPo,
             'entries' => $entries,
+            'challanIcons' => app(TransferChallans::class)->entryIcons($entries),
             'cols' => $cols,
             'rows' => $rows,
             'totals' => $totals,

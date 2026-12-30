@@ -89,7 +89,7 @@
                                 @if($split)<td class="text-right"><strong>{{ number_format($g->in_qty - $g->pass_qty - $g->reject_qty) }}</strong></td>@endif
                                 <td class="text-nowrap">{{ $first->format('d-M-Y') }}@unless($first->equalTo($last)) – {{ $last->format('d-M-Y') }}@endunless</td>
                                 @unless($printMode)
-                                    <td class="text-right"><a href="{{ $open }}" class="btn-custom ui-act ui-act-view" title="Sizes and dates"><i class="fa-solid fa-eye"></i></a></td>
+                                    <td class="text-right">@include('merchandising-sfl::admin.production.transfer-challans.partials.icons', ['icons' => $challanIcons[$g->order_po_id] ?? []]) <a href="{{ $open }}" class="btn-custom ui-act ui-act-view" title="Sizes and dates"><i class="fa-solid fa-eye"></i></a></td>
                                 @endunless
                             </tr>
                         @empty

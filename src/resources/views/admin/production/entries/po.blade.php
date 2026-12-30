@@ -97,7 +97,7 @@
             @unless($printMode)
                 <h6 class="mt-4">Entries <small class="text-muted">(one per size — edit / delete here)</small></h6>
                 <div class="table-responsive">
-                    @include('merchandising-sfl::admin.production.partials.entries-table', ['entries' => $entries, 'showStage' => false, 'showPo' => false])
+                    @include('merchandising-sfl::admin.production.partials.entries-table', ['entries' => $entries, 'showStage' => false, 'showPo' => false, 'challanIcons' => $challanIcons ?? []])
                 </div>
             @endunless
         </div>

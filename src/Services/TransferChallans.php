@@ -71,6 +71,15 @@ class TransferChallans
         ],
     ];
 
+    /** The transfers each department's list shows a Challan icon for (only those on the style's route). */
+    public const LIST_TRANSFERS = [
+        'cutting' => ['cutting_embroidery', 'cutting_sewing'],
+        'embroidery' => ['cutting_embroidery', 'embroidery_cutting'],
+        'sewing' => ['cutting_sewing', 'sewing_washing_hourly', 'sewing_finishing_hourly'],
+        'washing' => ['sewing_washing', 'washing_finishing'],
+        'finishing' => ['sewing_finishing', 'washing_finishing'],
+    ];
+
     /** Stages that can be done outside the factory (Settings). */
     public const OUTSIDE_STAGES = ['embroidery' => 'Embroidery', 'washing' => 'Washing'];
 
@@ -180,6 +189,93 @@ class TransferChallans
                 'taken' => $takenBy,
             ];
         })->values();
+    }
+
+    /**
+     * Challan icons of a department's list, one row per PO: po id => icons of the transfers on its
+     * route. An icon (see icon()) opens New Challan for what is not on a challan yet, else the challan
+     * (or the PO's challans of the transfer when there are more).
+     */
+    public function poIcons(string $stage, Collection $pos): array
+    {
+        $icons = [];
+        foreach (self::LIST_TRANSFERS[$stage] ?? [] as $key) {
+            $ok = $pos->filter(fn (OrderPo $po) => ! $this->routeProblem($po, $key));
+            if ($ok->isEmpty()) {
+                continue;
+            }
+            $t = self::TYPES[$key];
+            $stats = DB::table('msfl_prod_entries as e')
+                ->leftJoin('msfl_prod_transfer_challan_items as i', fn ($j) => $j->on('i.entry_id', '=', 'e.id')->where('i.transfer', '=', $key))
+                ->where('e.stage', $t['stage'])->where('e.kind', 'production')->whereNull('e.deleted_at')->where('e.' . $t['col'], '>', 0)
+                ->when($t['hourly'], fn ($q) => $q->whereNotNull('e.hour_slot'))
+                ->whereIn('e.order_po_id', $ok->pluck('id'))
+                ->groupBy('e.order_po_id')
+                ->selectRaw('e.order_po_id, COUNT(*) AS n, SUM(CASE WHEN i.id IS NULL THEN 1 ELSE 0 END) AS free,
+                    MIN(e.entry_date) AS d1, MAX(e.entry_date) AS d2, COUNT(DISTINCT i.transfer_challan_id) AS challans, MIN(i.transfer_challan_id) AS challan_id')
+                ->get()->keyBy('order_po_id');
+            foreach ($ok as $po) {
+                $row = $stats->get($po->id);
+                $icons[$po->id][] = match (true) {
+                    ! $row => $this->icon($key, 'none', null, 'Nothing sent yet'),
+                    $row->free > 0 => $this->icon($key, 'open', route('msfl.production.transfer-challans.create', [
+                        'transfer' => $key, 'order_po_id' => $po->id,
+                        'from' => Carbon::parse($row->d1)->toDateString(), 'to' => Carbon::parse($row->d2)->toDateString(),
+                    ]), $row->free . ' of ' . $row->n . ' entries not on a challan yet — make one'),
+                    $row->challans == 1 => $this->icon($key, 'done', route('msfl.production.transfer-challans.show', $row->challan_id), 'All on a challan — open it'),
+                    default => $this->icon($key, 'done', route('msfl.production.transfer-challans.index', ['transfer' => $key, 'order_po_id' => $po->id]), 'All on ' . $row->challans . ' challans — list them'),
+                };
+            }
+        }
+
+        return $icons;
+    }
+
+    /**
+     * Challan icons of an entry-by-entry list: entry id => icons — the challan it is on, else New
+     * Challan for its style, date (and line). Only production entries of a transfer on the style's route.
+     */
+    public function entryIcons(Collection $entries): array
+    {
+        $entries = $entries->where('kind', 'production');
+        $taken = TransferChallanItem::query()->whereIn('entry_id', $entries->pluck('id'))->with('challan:id,challan_no')->get()
+            ->keyBy(fn ($i) => $i->transfer . '|' . $i->entry_id);
+        $routeOk = [];
+        $icons = [];
+        foreach ($entries as $e) {
+            foreach (self::TYPES as $key => $t) {
+                if ($t['stage'] !== $e->stage || (int) $e->{$t['col']} <= 0 || ($t['hourly'] && $e->hour_slot === null) || ! $e->orderPo) {
+                    continue;
+                }
+                $routeOk[$key . '|' . $e->order_po_id] ??= ! $this->routeProblem($e->orderPo, $key);
+                if (! $routeOk[$key . '|' . $e->order_po_id]) {
+                    continue;
+                }
+                $challan = $taken->get($key . '|' . $e->id)?->challan;
+                $date = $e->entry_date->toDateString();
+                $icons[$e->id][] = $challan
+                    ? $this->icon($key, 'done', route('msfl.production.transfer-challans.show', $challan->id), 'On challan ' . $challan->challan_no . ' — open it')
+                    : $this->icon($key, 'open', route('msfl.production.transfer-challans.create', array_filter([
+                        'transfer' => $key, 'order_po_id' => $e->order_po_id, 'from' => $date, 'to' => $date, 'line_id' => $e->line_id,
+                    ])), 'Not on a challan yet — make one');
+            }
+        }
+
+        return $icons;
+    }
+
+    /** state: none (nothing sent: grey, no link) · open (some not on a challan: New Challan) · done (all on challans). */
+    private function icon(string $key, string $state, ?string $url, string $note): array
+    {
+        $t = self::TYPES[$key];
+
+        return [
+            'key' => $key,
+            'state' => $state,
+            'url' => $url,
+            'short' => mb_substr($t['from'], 0, 1) . '→' . mb_substr($t['to'], 0, 1),
+            'title' => self::label($key) . ' challan: ' . $note,
+        ];
     }
 
     /** Makes a challan from the picked candidate keys (comma-separated entry ids); its date is the last entry's. */

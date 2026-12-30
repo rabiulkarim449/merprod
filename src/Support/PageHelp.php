@@ -738,6 +738,7 @@ class PageHelp
                     'ওই তারিখগুলোর entry row হয়ে আসে, style ধরে আলাদা টেবিলে — একটা save = একটা row; Hourly হলে প্রতি দিন · ঘণ্টা এক row। এক challan-এ একটাই style: যে style-এর challan, তার টেবিলে row টিক দিয়ে তার নিচের Make Challan। একটা row টিক দিলে এক transfer-এর challan, কয়েকটা টিক দিলে সেগুলো মিলে এক challan।',
                     '<strong>Make Challan</strong> চাপলে Challan No পায় (TC + তারিখ + ক্রম)। একটা entry একবারই challan-এ যায় — যেটা আগেই challan-এ গেছে সেটার পাশে challan নম্বর দেখায়।',
                     '<strong>Sewing → Finishing / Washing (Hourly)</strong>: Sewing-এর hourly output থেকে, প্রতি ঘণ্টার মোট (sewing output-এ size নেই)। Size-wise দিনের challan: <strong>Sewing → Finishing</strong> (Receive in Finishing থেকে) বা <strong>Sewing → Washing</strong> (Send to Washing থেকে)।',
+                    'Cutting, Embroidery, Sewing, Washing, Finishing-এর list-এ Actions-এ <strong>Challan icon</strong> (C→S, S→F …): ধূসর = এখনো মাল যায়নি; হলুদ = কিছু challan বাকি — চাপলে New Challan (transfer, style, তারিখ ভরা); সবুজ = সব challan হয়ে গেছে — চাপলে সেই challan (কয়েকটা হলে তাদের list)।',
                     '<strong>Settings</strong>: Embroidery / Washing In-house না Outside — Outside হলে challan-এ "OUTSIDE" লেখা থাকে।',
                 ],
                 'example' => 'Cutting থেকে Line 1-এ 142 pcs input (S 22, M 51 …) → Transfer: Cutting → Sewing, তারিখ দিয়ে Show → row টিক → Make Challan → Print: দুই কপি, Cutting আর Sewing একটা করে রাখে।',

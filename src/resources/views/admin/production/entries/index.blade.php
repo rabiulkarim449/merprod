@@ -45,7 +45,7 @@
             </form>
 
             <div class="table-responsive">
-                @include('merchandising-sfl::admin.production.partials.entries-table', ['entries' => $entries, 'showStage' => false, 'showPo' => true])
+                @include('merchandising-sfl::admin.production.partials.entries-table', ['entries' => $entries, 'showStage' => false, 'showPo' => true, 'challanIcons' => $challanIcons ?? []])
             </div>
             {{ $entries->links('pagination::bootstrap-5') }}
         </div>
