@@ -29,7 +29,7 @@ class TransferChallan extends Model
 
     protected $fillable = [
         'challan_no', 'transfer', 'kind', 'challan_date', 'order_po_id',
-        'to_name', 'to_address', 'to_contact', 'receiver_name', 'receiver_contact', 'vehicle_no',
+        'to_name', 'to_address', 'to_contact', 'receiver_name', 'receiver_contact', 'vehicle_no', 'extra_lines',
         'remarks', 'created_by',
     ];
 
@@ -40,7 +40,7 @@ class TransferChallan extends Model
         'return' => ['Return Challan', 'RC'],
     ];
 
-    protected $casts = ['challan_date' => 'date'];
+    protected $casts = ['challan_date' => 'date', 'extra_lines' => 'array'];
 
     public function orderPo(): BelongsTo
     {

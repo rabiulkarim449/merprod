@@ -1,14 +1,17 @@
 {{--
     Delivery / Return Challan of an outside factory (Embroidery or Washing done outside), laid out like
-    Inventory's Delivery Challan for Shipment: To / From, address, contact, vehicle, the pieces size by
-    size, receiver's signature with name and contact, prepared by, authorised.
-    props: challan, type, po, cols, rows, totals, total, lines, item
+    Inventory's Delivery Challan for Shipment: To / From, address, contact, vehicle, one line per
+    style · color with its pieces (size by size is on the challan's page), extra lines (e.g. a sample),
+    receiver's signature with name and contact, prepared by, authorised.
+    props: challan, type, styles, buyers, extra
 --}}
 @php
-    $hourly = $challan->isHourly();
     $isReturn = $challan->kind === 'return';
-    $blankCols = max(0, 8 - count($cols));
-    $hasNoSize = isset($totals[0]) && ! $hourly;
+    $work = ($type['outside'] ?? '') === 'washing' ? 'Wash' : 'Embroidery';
+    $autoRemark = $isReturn ? 'Return' : 'For ' . $work . ' & Returnable';
+    $extra = collect($extra ?? []);
+    $sum = collect($styles)->sum('total') + $extra->sum(fn ($x) => (int) ($x['qty'] ?? 0));
+    $lineCount = count($styles) + $extra->count();
     $minRows = 10;
 @endphp
 <div class="dc-paper">
@@ -23,53 +26,56 @@
             <tr><td class="k">{{ $isReturn ? 'From' : 'To' }}</td><td>: {{ $challan->to_name }}</td></tr>
             <tr><td class="k">Address</td><td>: {{ $challan->to_address }}</td></tr>
             <tr><td class="k">Contact No</td><td>: {{ $challan->to_contact }}</td></tr>
-            <tr><td class="k">Buyer</td><td>: {{ $po->order->buyer->name ?? '' }}</td></tr>
         </table>
         <table>
             <tr><td class="k">Date</td><td>: {{ $challan->challan_date->format('d.m.y') }}</td></tr>
             <tr><td class="k">Vehicle No</td><td>: @if($challan->vehicle_no){{ $challan->vehicle_no }}@else<span class="dc-blank"></span>@endif</td></tr>
-            <tr><td class="k">Style &amp; PO</td><td>: {{ $po->style->style_no ?? '' }}{{ $po?->po_no ? ' / ' . $po->po_no : '' }}</td></tr>
-            <tr><td class="k">Item</td><td>: {{ $item }}</td></tr>
-            <tr><td class="k">Color</td><td>: {{ $po->color->name ?? '' }}</td></tr>
+            <tr><td class="k">Buyer</td><td>: {{ $buyers }}</td></tr>
         </table>
     </div>
 
     <table class="dc-grid">
         <thead>
             <tr>
-                <th rowspan="2" class="dc-first">{{ $hourly ? 'Time' : 'Date' }}</th>
-                <th colspan="{{ count($cols) + $blankCols + ($hasNoSize ? 1 : 0) }}">Size</th>
-                <th rowspan="2" class="dc-total">Total</th>
-                <th rowspan="2" class="dc-rem">Remarks</th>
-            </tr>
-            <tr>
-                @foreach($cols as $name)<th>{{ $name }}</th>@endforeach
-                @if($hasNoSize)<th>No size</th>@endif
-                @for($i = 0; $i < $blankCols; $i++)<th></th>@endfor
+                <th style="width:32px">SL</th>
+                <th>PO No / Style No</th>
+                <th>Description of Item</th>
+                <th>Color</th>
+                <th style="width:70px">Qty</th>
+                <th style="width:44px">Unit</th>
+                <th class="dc-rem">Remarks</th>
             </tr>
         </thead>
         <tbody>
-            @foreach($rows as $r)
-                @continue($hourly && ! $r['total'])
+            @foreach($styles as $s)
                 <tr>
-                    <td class="dc-first">{{ $r['label'] }}</td>
-                    @foreach($cols as $sid => $name)<td>{{ $r['sizes'][$sid] ?? '' }}</td>@endforeach
-                    @if($hasNoSize)<td>{{ $r['sizes'][0] ?? '' }}</td>@endif
-                    @for($i = 0; $i < $blankCols; $i++)<td></td>@endfor
-                    <td class="dc-total">{{ number_format($r['total']) }}</td>
-                    <td class="dc-rem">{{ $r['remarks'] }}</td>
+                    <td>{{ $loop->iteration }}</td>
+                    <td>{{ $s['po']->po_no ? $s['po']->po_no . ' / ' : '' }}{{ $s['po']->style->style_no ?? '' }}</td>
+                    <td>{{ $s['item'] }}</td>
+                    <td>{{ $s['po']->color->name ?? '' }}</td>
+                    <td class="dc-total">{{ number_format($s['total']) }}</td>
+                    <td>PCS</td>
+                    <td class="dc-rem">{{ $autoRemark }}</td>
                 </tr>
             @endforeach
-            @php $shown = $hourly ? collect($rows)->filter(fn ($r) => $r['total'])->count() : count($rows); @endphp
-            @for($i = $shown; $i < $minRows; $i++)
-                <tr><td class="dc-first">&nbsp;</td>@for($j = 0; $j < count($cols) + $blankCols + ($hasNoSize ? 1 : 0); $j++)<td></td>@endfor<td></td><td></td></tr>
+            @foreach($extra as $x)
+                <tr>
+                    <td>{{ count($styles) + $loop->iteration }}</td>
+                    <td></td>
+                    <td>{{ $x['description'] ?? '' }}</td>
+                    <td></td>
+                    <td class="dc-total">{{ isset($x['qty']) && $x['qty'] !== null ? number_format((int) $x['qty']) : '' }}</td>
+                    <td>{{ isset($x['qty']) && $x['qty'] !== null ? 'PCS' : '' }}</td>
+                    <td class="dc-rem">{{ $x['remarks'] ?? '' }}</td>
+                </tr>
+            @endforeach
+            @for($i = $lineCount; $i < $minRows; $i++)
+                <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
             @endfor
             <tr class="dc-sum">
-                <td class="dc-first">Total</td>
-                @foreach($cols as $sid => $name)<td>{{ ! empty($totals[$sid]) ? number_format($totals[$sid]) : '' }}</td>@endforeach
-                @if($hasNoSize)<td>{{ ! empty($totals[0]) ? number_format($totals[0]) : '' }}</td>@endif
-                @for($i = 0; $i < $blankCols; $i++)<td></td>@endfor
-                <td class="dc-total">{{ number_format($total) }}</td>
+                <td colspan="4" style="text-align:right">Total</td>
+                <td class="dc-total">{{ number_format($sum) }}</td>
+                <td>PCS</td>
                 <td class="dc-rem"></td>
             </tr>
         </tbody>
