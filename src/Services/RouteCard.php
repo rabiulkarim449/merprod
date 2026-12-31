@@ -3,6 +3,8 @@
 namespace ME\MerchandisingSfl\Services;
 
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use ME\MerchandisingSfl\Models\Commercial\InvoiceLine;
 use ME\MerchandisingSfl\Models\OrderPo;
 use ME\MerchandisingSfl\Models\Production\Cutting;
@@ -12,12 +14,15 @@ use ME\MerchandisingSfl\Models\Size;
 /**
  * Route Card of one PO (the factory's "SFL- Route Card" sheet): the pieces at every hand-over from
  * booking to shipment, size by size, with the last date of each. Rows and their order are the
- * sheet's; a row without figures in the software stays empty (Transfer to Store, sewing sizes).
+ * sheet's; a row without figures in the software stays empty (Transfer to Store for wash, sewing sizes).
  *
  * Figures are the Production Status ones (ProductionFlow::summary), per size and for the PO:
  *   Booking = PO size qty · Cutting = cut · Embroidery = sent / back (part-wise: the most of a part)
  *   Sewing input per size · Sewing Qty = the PO's sewing output (one total, output has no size)
- *   Washing sent / received · Finishing received / output · Packing = packed (output) · Shipment = Commercial Invoice qty (total).
+ *   Washing sent / received · Finishing received / output · Packing = packed (output)
+ *   Transfer to Store = Inventory Finish Store receives of the PO · Shipment = Inventory shipments of the PO
+ *   (no shipment yet → the Commercial Invoice qty). The store keeps no sizes: a row gets the size split
+ *   only when it is provable (the store took every packed piece; the shipment's invoice cartons add up).
  */
 class RouteCard
 {
@@ -88,8 +93,21 @@ class RouteCard
                 }
             } elseif ($key === 'sew_qty') {
                 $total = (int) ($whole['sewing']['pass'] ?? 0);
+            } elseif ($key === 'store') {
+                $total = $this->storeQty($po);
+                if ($total && $total === ($rows['pack_qty']['total'] ?? null)) {
+                    $cells = $rows['pack_qty']['cells'];
+                }
             } elseif ($key === 'shipment') {
-                $total = (int) InvoiceLine::query()->where('order_po_id', $po->id)->whereHas('invoice')->sum('qty');
+                [$total, $cells] = $this->shipment($po);
+                if ($total && ! $cells) {
+                    foreach (['store', 'pack_qty'] as $from) {
+                        if ($total === ($rows[$from]['total'] ?? null) && $rows[$from]['cells']) {
+                            $cells = $rows[$from]['cells'];
+                            break;
+                        }
+                    }
+                }
             }
             // Nothing there yet → the row stays empty (no zeros), like the paper before it is filled.
             if (! $total) {
@@ -106,6 +124,47 @@ class RouteCard
             'item' => $po->style?->name ?: ($po->style?->productType?->name ?? ''),
             'signs' => self::SIGNS,
         ];
+    }
+
+    /** Pieces of the PO received in the Inventory Finish Store (0 when Inventory isn't installed). */
+    private function storeQty(OrderPo $po): int
+    {
+        if (! Schema::hasTable('inv_finished_goods_receives')) {
+            return 0;
+        }
+
+        return (int) DB::table('inv_finished_goods_receive_items as l')->join('inv_finished_goods_receives as r', 'r.id', '=', 'l.fg_receive_id')
+            ->whereNull('r.deleted_at')->where('r.msfl_order_po_id', $po->id)->sum('l.quantity');
+    }
+
+    /**
+     * [pcs, size_id => pcs] shipped for the PO: the Inventory shipments' lines, sized by the commercial
+     * invoice cartons of those shipments when they add up to the same pcs. No shipment → the invoice qty.
+     */
+    private function shipment(OrderPo $po): array
+    {
+        if (Schema::hasTable('inv_shipment_items')) {
+            $lines = DB::table('inv_shipment_items as l')->join('inv_shipments as s', 's.id', '=', 'l.shipment_id')
+                ->whereNull('s.deleted_at')->where('l.msfl_order_po_id', $po->id)->get(['l.quantity', 's.invoice_no']);
+            $total = (int) $lines->sum('quantity');
+            if ($total) {
+                $sizes = [];
+                $invoiceNos = $lines->pluck('invoice_no')->filter()->unique()->values();
+                if ($invoiceNos->isNotEmpty()) {
+                    $cartons = DB::table('msfl_com_invoice_cartons as c')->join('msfl_com_invoices as i', 'i.id', '=', 'c.invoice_id')
+                        ->whereNull('i.deleted_at')->whereIn('i.invoice_no', $invoiceNos)->where('c.order_po_id', $po->id)
+                        ->get(['c.id', 'c.carton_from', 'c.carton_to'])->keyBy('id');
+                    foreach (DB::table('msfl_com_invoice_carton_sizes')->whereIn('invoice_carton_id', $cartons->keys())->get() as $cs) {
+                        $c = $cartons[$cs->invoice_carton_id];
+                        $sizes[$cs->size_id] = ($sizes[$cs->size_id] ?? 0) + (int) $cs->qty * max(0, $c->carton_to - $c->carton_from + 1);
+                    }
+                }
+
+                return [$total, array_sum($sizes) === $total ? $sizes : []];
+            }
+        }
+
+        return [(int) InvoiceLine::query()->where('order_po_id', $po->id)->whereHas('invoice')->sum('qty'), []];
     }
 
     /** The last date of a row's figures. */
@@ -126,8 +185,11 @@ class RouteCard
             'fin_in' => $entry('finishing', 'input_qty'),
             'fin_qty' => $entry('finishing', 'pass_qty'),
             'pack_qty' => $entry('packing', 'pass_qty'),
-            'shipment' => InvoiceLine::query()->where('order_po_id', $po->id)->join('msfl_com_invoices as i', 'i.id', '=', 'msfl_com_invoice_lines.invoice_id')
-                ->whereNull('i.deleted_at')->max(\Illuminate\Support\Facades\DB::raw('COALESCE(i.shipment_date, i.invoice_date)')),
+            'store' => Schema::hasTable('inv_finished_goods_receives') ? DB::table('inv_finished_goods_receives')->whereNull('deleted_at')
+                ->where('msfl_order_po_id', $po->id)->max('receive_date') : null,
+            'shipment' => (Schema::hasTable('inv_shipments') ? DB::table('inv_shipments as s')->join('inv_shipment_items as l', 'l.shipment_id', '=', 's.id')
+                ->whereNull('s.deleted_at')->where('l.msfl_order_po_id', $po->id)->max('s.shipment_date') : null) ?? InvoiceLine::query()->where('order_po_id', $po->id)->join('msfl_com_invoices as i', 'i.id', '=', 'msfl_com_invoice_lines.invoice_id')
+                ->whereNull('i.deleted_at')->max(DB::raw('COALESCE(i.shipment_date, i.invoice_date)')),
             default => null,
         };
 

@@ -103,7 +103,7 @@
 
     @unless($printMode)
                 </div>
-                <p class="small text-muted mt-2 mb-0 text-center">Figures are the Production Status ones; Date = the last date of that row. Sewing Qty is one total (sewing output has no size); Transfer to Store rows stay empty (no store step in Production); Shipment = Commercial Invoice qty.</p>
+                <p class="small text-muted mt-2 mb-0 text-center">Figures are the Production Status ones; Date = the last date of that row. Sewing Qty is one total (sewing output has no size); Transfer to Store (For Wash/Print) stays empty; Transfer to Store = Inventory Finish Store receives; Shipment = Inventory shipments (none yet → Commercial Invoice qty). Their sizes show only when known (store took every packed piece; invoice cartons match).</p>
             </div>
         </div>
     @endunless
