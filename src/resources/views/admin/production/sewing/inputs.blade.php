@@ -20,7 +20,10 @@
                 @can('msfl_prod_entry.add')
                     <a href="{{ route('msfl.production.sewing.input') }}" class="btn btn-sm ui-act ui-act-line-input" title="Line Input"><i class="fa-solid fa-arrow-right-to-bracket"></i> Line Input</a>
                 @endcan
-                <a href="{{ route('msfl.production.sewing.entries') }}" class="btn btn-sm ui-act ui-act-nav" title="Entries"><i class="fa-solid fa-list"></i> Entries</a>
+                @can('msfl_prod_entry.add')
+                    <a href="{{ route('msfl.production.sewing.hourly') }}" class="btn btn-sm ui-act ui-act-hourly-output" title="Hourly Output"><i class="fa-solid fa-clock"></i> Hourly Output</a>
+                @endcan
+                <a href="{{ route('msfl.production.sewing.entries') }}" class="btn btn-sm ui-act ui-act-hourly-output" title="Output Entries — hourly output"><i class="fa-solid fa-list"></i> Output Entries</a>
                 <a href="{{ route('msfl.production.sewing.index') }}" class="btn btn-sm ui-act ui-act-nav" title="Board"><i class="fa-solid fa-table"></i> Board</a>
             </div>
         </div>

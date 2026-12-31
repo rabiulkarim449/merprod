@@ -15,14 +15,14 @@
 
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h4 class="mb-0">{{ $label }}</h4>
+            <h4 class="mb-0">{{ $label }}{{ $stage === 'sewing' ? ' — Output Entries' : '' }}</h4>
             @can('msfl_prod_entry.add')
                 <div class="d-flex flex-wrap gap-1">
                 @if($stage === 'sewing')
                     {{-- Sewing is entered line by line on the Sewing board. --}}
                     <a href="{{ route('msfl.production.sewing.input') }}" class="btn btn-sm ui-act ui-act-line-input" title="Line Input"><i class="fa-solid fa-arrow-right-to-bracket"></i> Line Input</a>
+                    <a href="{{ route('msfl.production.sewing.inputs') }}" class="btn btn-sm ui-act ui-act-line-input" title="Input Entries — edit / delete a line input"><i class="fa-solid fa-list-check"></i> Input Entries</a>
                     <a href="{{ route('msfl.production.sewing.hourly') }}" class="btn btn-sm ui-act ui-act-hourly-output" title="Hourly Output"><i class="fa-solid fa-clock"></i> Hourly Output</a>
-                    <a href="{{ route('msfl.production.sewing.inputs') }}" class="btn btn-sm ui-act ui-act-nav" title="Input Entries"><i class="fa-solid fa-list-check"></i> Input Entries</a>
                     <a href="{{ route('msfl.production.sewing.index') }}" class="btn btn-sm ui-act ui-act-nav" title="Board"><i class="fa-solid fa-table"></i> Board</a>
                 @elseif(in_array($stage, \ME\MerchandisingSfl\Services\ProductionFlow::SPLIT_STAGES, true))
                     {{-- Sent and received back on their own dates. --}}

@@ -13,12 +13,15 @@
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
             <h4 class="mb-0">Sewing — Daily Production <small class="text-muted">{{ $date->format('d M Y') }}</small></h4>
             <div>
+                {{-- Input pair (blue), then output pair (red): each form next to its list. --}}
                 @can('msfl_prod_entry.add')
                     <button type="button" class="btn btn-sm ui-act ui-act-line-input" data-sew-modal="input" title="Line Input"><i class="fa-solid fa-arrow-right-to-bracket"></i> Line Input</button>
+                @endcan
+                <a href="{{ route('msfl.production.sewing.inputs', array_filter(['line_id' => request('line_id')])) }}" class="btn btn-sm ui-act ui-act-line-input" title="Input Entries — edit / delete a line input"><i class="fa-solid fa-list-check"></i> Input Entries</a>
+                @can('msfl_prod_entry.add')
                     <button type="button" class="btn btn-sm ui-act ui-act-hourly-output" data-sew-modal="hourly" title="Hourly Output"><i class="fa-solid fa-clock"></i> Hourly Output</button>
                 @endcan
-                <a href="{{ route('msfl.production.sewing.entries', ['from' => $date->toDateString(), 'to' => $date->toDateString()]) }}" class="btn btn-sm ui-act ui-act-nav" title="Entries"><i class="fa-solid fa-list"></i> Entries</a>
-                <a href="{{ route('msfl.production.sewing.inputs', array_filter(['line_id' => request('line_id')])) }}" class="btn btn-sm ui-act ui-act-nav" title="Input Entries — edit / delete a line input"><i class="fa-solid fa-list-check"></i> Input Entries</a>
+                <a href="{{ route('msfl.production.sewing.entries', ['from' => $date->toDateString(), 'to' => $date->toDateString()]) }}" class="btn btn-sm ui-act ui-act-hourly-output" title="Output Entries — hourly output"><i class="fa-solid fa-list"></i> Output Entries</a>
                 @can('msfl_transfer_challan.add')
                     <a href="{{ route('msfl.production.transfer-challans.create', ['transfer' => 'cutting_sewing', 'date' => $date->toDateString(), 'line_id' => request('line_id')]) }}" class="btn btn-sm ui-act ui-act-nav" title="Transfer Challan"><i class="fa-solid fa-truck-ramp-box"></i> Challan</a>
                 @endcan
