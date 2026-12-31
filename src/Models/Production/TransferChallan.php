@@ -27,7 +27,18 @@ class TransferChallan extends Model
 
     protected $table = 'msfl_prod_transfer_challans';
 
-    protected $fillable = ['challan_no', 'transfer', 'challan_date', 'order_po_id', 'remarks', 'created_by'];
+    protected $fillable = [
+        'challan_no', 'transfer', 'kind', 'challan_date', 'order_po_id',
+        'to_name', 'to_address', 'to_contact', 'receiver_name', 'receiver_contact', 'vehicle_no',
+        'remarks', 'created_by',
+    ];
+
+    /** kind => [title, number prefix]: transfer (in-house), delivery / return (Embroidery or Washing outside). */
+    public const KINDS = [
+        'transfer' => ['Transfer Challan', 'TC'],
+        'delivery' => ['Delivery Challan', 'DC'],
+        'return' => ['Return Challan', 'RC'],
+    ];
 
     protected $casts = ['challan_date' => 'date'];
 
@@ -52,18 +63,29 @@ class TransferChallan extends Model
         return TransferChallans::TYPES[$this->transfer] ?? ['from' => '?', 'to' => '?', 'hourly' => false];
     }
 
+    public function title(): string
+    {
+        return self::KINDS[$this->kind ?? 'transfer'][0] ?? 'Transfer Challan';
+    }
+
+    /** Delivery / Return challan of an outside factory (not an in-house transfer). */
+    public function isOutsidePaper(): bool
+    {
+        return in_array($this->kind, ['delivery', 'return'], true);
+    }
+
     public function isHourly(): bool
     {
         return (bool) ($this->type()['hourly'] ?? false);
     }
 
     /**
-     * Next Challan No for a date: TC + ddmmyy + 3-digit serial, e.g. TC301226001.
-     * One series for every transfer; restarts each day. Deleted challans keep their number.
+     * Next Challan No for a date: prefix (TC / DC / RC, see KINDS) + ddmmyy + 3-digit serial, e.g.
+     * TC301226001. One series per prefix; restarts each day. Deleted challans keep their number.
      */
-    public static function nextNo(\DateTimeInterface $date): string
+    public static function nextNo(\DateTimeInterface $date, string $kind = 'transfer'): string
     {
-        $prefix = 'TC' . $date->format('dmy');
+        $prefix = (self::KINDS[$kind][1] ?? 'TC') . $date->format('dmy');
         $last = static::withTrashed()->where('challan_no', 'like', $prefix . '%')->orderByDesc('challan_no')->value('challan_no');
 
         return $prefix . str_pad((string) ((int) substr((string) $last, strlen($prefix)) + 1), 3, '0', STR_PAD_LEFT);

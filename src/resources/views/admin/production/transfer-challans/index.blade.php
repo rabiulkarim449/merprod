@@ -58,9 +58,9 @@
                             @php $po = $c->orderPo; @endphp
                             <tr>
                                 <td>{{ $loop->iteration + $challans->firstItem() - 1 }}</td>
-                                <td class="text-nowrap"><a href="{{ route('msfl.production.transfer-challans.show', $c) }}"><strong>{{ $c->challan_no }}</strong></a></td>
+                                <td class="text-nowrap"><a href="{{ route('msfl.production.transfer-challans.show', $c) }}"><strong>{{ $c->challan_no }}</strong></a>@if($c->isOutsidePaper())<br><span class="badge badge-{{ $c->kind === 'return' ? 'info' : 'warning' }}">{{ $c->title() }}</span>@endif</td>
                                 <td class="text-nowrap">{{ $c->challan_date->format('d-M-Y') }}</td>
-                                <td class="text-nowrap">{{ TC::label($c->transfer) }}@if(TC::isOutside($c->transfer)) <span class="badge badge-warning">Outside</span>@endif</td>
+                                <td class="text-nowrap">{{ TC::label($c->transfer) }}@if($c->isOutsidePaper())<br><small class="text-muted">{{ $c->kind === 'return' ? 'From' : 'To' }}: {{ $c->to_name }}</small>@endif</td>
                                 <td>{{ $po->order->buyer->name ?? '-' }}</td>
                                 <td>{{ $po->style->style_no ?? '' }} · {{ $po->color->name ?? '' }}</td>
                                 <td class="text-nowrap">{{ $po->po_no ?? '' }}</td>
@@ -70,7 +70,7 @@
                                 @unless($printMode)
                                     <td class="text-right text-nowrap">
                                         <a href="{{ route('msfl.production.transfer-challans.show', $c) }}" class="btn-custom ui-act ui-act-view" title="View"><i class="fa-solid fa-eye"></i></a>
-                                        <a href="{{ route('msfl.production.transfer-challans.print', $c) }}" target="_blank" class="btn-custom ui-act ui-act-print" title="Print (2 copies)"><i class="fa-solid fa-print"></i></a>
+                                        <a href="{{ route('msfl.production.transfer-challans.print', $c) }}" target="_blank" class="btn-custom ui-act ui-act-print" title="{{ $c->isOutsidePaper() ? 'Print (A4)' : 'Print (2 copies)' }}"><i class="fa-solid fa-print"></i></a>
                                         @can('msfl_transfer_challan.delete')
                                             <button type="button" class="btn-custom ui-act ui-act-delete" data-toggle="modal" data-target="#deleteChallanModal" data-action="{{ route('msfl.production.transfer-challans.destroy', $c) }}" title="Delete"><i class="fa-solid fa-trash"></i></button>
                                         @endcan

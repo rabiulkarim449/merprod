@@ -104,7 +104,7 @@ class TransferChallanController extends Controller
         if ($problem = $this->challans->routeProblem($po, $data['transfer'])) {
             return back()->with('error', $problem);
         }
-        $challan = $this->challans->create($data['transfer'], $po, $data['from'], $data['to'], $data['line_id'] ?? null, $data['picked'], $data['remarks'] ?? null);
+        $challan = $this->challans->create($data['transfer'], $po, $data['from'], $data['to'], $data['line_id'] ?? null, $data['picked'], $data['remarks'] ?? null, $data['qty'] ?? null, $data);
 
         return redirect()->route('msfl.production.transfer-challans.show', $challan)
             ->with('success', "Challan {$challan->challan_no} made: " . number_format($challan->items()->sum('qty')) . ' pcs.');
@@ -119,9 +119,9 @@ class TransferChallanController extends Controller
         if ($problem = $this->challans->routeProblem($po, $data['transfer'])) {
             return back()->with('error', $problem);
         }
-        $draft = $this->challans->draft($data['transfer'], $po, $data['from'], $data['to'], $data['line_id'] ?? null, $data['picked'], $data['remarks'] ?? null);
+        $draft = $this->challans->draft($data['transfer'], $po, $data['from'], $data['to'], $data['line_id'] ?? null, $data['picked'], $data['remarks'] ?? null, $data['qty'] ?? null, $data);
 
-        return view('merchandising-sfl::admin.production.transfer-challans.print', $this->challans->paper($draft) + ['preview' => true]);
+        return view($this->printView($draft), $this->challans->paper($draft) + ['preview' => true]);
     }
 
     /** The ticked rows of the New Challan form, checked, and their PO. */
@@ -136,7 +136,17 @@ class TransferChallanController extends Controller
             'picked' => ['required', 'array'],
             'picked.*' => ['string', 'max:5000'],
             'remarks' => ['nullable', 'string', 'max:255'],
-        ], ['picked.required' => 'Tick at least one row.']);
+            // Delivery / Return challan (Embroidery or Washing outside): pieces per row · size, and the outside factory.
+            'qty' => ['nullable', 'array'],
+            'qty.*' => ['array'],
+            'qty.*.*' => ['nullable', 'integer', 'min:0'],
+            'to_name' => [Rule::requiredIf(fn () => TransferChallans::kindFor((string) $request->transfer) !== 'transfer'), 'nullable', 'string', 'max:150'],
+            'to_address' => ['nullable', 'string', 'max:255'],
+            'to_contact' => ['nullable', 'string', 'max:50'],
+            'receiver_name' => ['nullable', 'string', 'max:100'],
+            'receiver_contact' => ['nullable', 'string', 'max:50'],
+            'vehicle_no' => ['nullable', 'string', 'max:50'],
+        ], ['picked.required' => 'Tick at least one row.', 'to_name.required' => 'Give the outside factory (To / From).']);
 
         return [$data, OrderPo::findOrFail($data['order_po_id'])];
     }
@@ -163,7 +173,13 @@ class TransferChallanController extends Controller
     {
         $this->authorize(self::P . 'list');
 
-        return view('merchandising-sfl::admin.production.transfer-challans.print', $this->challans->paper($transferChallan));
+        return view($this->printView($transferChallan), $this->challans->paper($transferChallan));
+    }
+
+    /** In-house transfer: two copies on A4 landscape; outside Delivery / Return challan: one A4 portrait page. */
+    private function printView(TransferChallan $challan): string
+    {
+        return 'merchandising-sfl::admin.production.transfer-challans.' . ($challan->isOutsidePaper() ? 'print-delivery' : 'print');
     }
 
     /** Deleting frees its entries for another challan; the number is not given again. */

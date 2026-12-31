@@ -31,12 +31,12 @@ class TransferChallans
     public const TYPES = [
         'cutting_embroidery' => [
             'from' => 'Cutting', 'to' => 'Embroidery', 'stage' => 'embroidery', 'col' => 'input_qty', 'hourly' => false,
-            'source' => 'Embroidery → Send to Embroidery', 'pair' => 'embroidery_cutting', 'outside' => 'embroidery',
+            'source' => 'Embroidery → Send to Embroidery', 'pair' => 'embroidery_cutting', 'outside' => 'embroidery', 'dir' => 'send',
             'sign' => [['Cutting Incharge', 'Cutting Manager'], ['Planning Manager', 'PM'], ['Embroidery Incharge', 'Embroidery Manager']],
         ],
         'embroidery_cutting' => [
             'from' => 'Embroidery', 'to' => 'Cutting', 'stage' => 'embroidery', 'col' => 'pass_qty', 'hourly' => false,
-            'source' => 'Embroidery → Return to Cutting', 'pair' => 'cutting_embroidery', 'outside' => 'embroidery',
+            'source' => 'Embroidery → Return to Cutting', 'pair' => 'cutting_embroidery', 'outside' => 'embroidery', 'dir' => 'return',
             'sign' => [['Cutting Incharge', 'Cutting Manager'], ['Planning Manager', 'PM'], ['Embroidery Incharge', 'Embroidery Manager']],
         ],
         'cutting_sewing' => [
@@ -46,17 +46,17 @@ class TransferChallans
         ],
         'sewing_washing_hourly' => [
             'from' => 'Sewing', 'to' => 'Washing', 'stage' => 'sewing', 'col' => 'pass_qty', 'hourly' => true, 'next' => 'washing',
-            'source' => 'Sewing → Hourly Output (one total per hour)', 'outside' => 'washing',
+            'source' => 'Sewing → Hourly Output (one total per hour)', 'outside' => 'washing', 'dir' => 'send',
             'sign' => [...self::SEW_SIGN, ['Washing Incharge', 'QC Inc/ Manager']],
         ],
         'sewing_washing' => [
             'from' => 'Sewing', 'to' => 'Washing', 'stage' => 'washing', 'col' => 'input_qty', 'hourly' => false,
-            'source' => 'Washing → Send to Washing', 'outside' => 'washing',
+            'source' => 'Washing → Send to Washing', 'outside' => 'washing', 'dir' => 'send',
             'sign' => [...self::SEW_SIGN, ['Washing Incharge', 'QC Inc/ Manager']],
         ],
         'washing_finishing' => [
             'from' => 'Washing', 'to' => 'Finishing', 'stage' => 'washing', 'col' => 'pass_qty', 'hourly' => false,
-            'source' => 'Washing → Receive from Washing', 'outside' => 'washing',
+            'source' => 'Washing → Receive from Washing', 'outside' => 'washing', 'dir' => 'return',
             'sign' => [['Washing Incharge', 'Washing Manager'], ['Factory Manager', 'Planning Manager'], ['Finishing Incharge', 'QC Inc/ Manager']],
         ],
         'sewing_finishing_hourly' => [
@@ -118,6 +118,26 @@ class TransferChallans
         return $stage && (self::outside()[$stage] ?? false);
     }
 
+    /**
+     * The paper a new challan of this transfer is: Embroidery / Washing done outside (Settings) →
+     * delivery (sent out) or return (back in); otherwise an in-house transfer challan.
+     */
+    public static function kindFor(string $key): string
+    {
+        if (! self::isOutside($key)) {
+            return 'transfer';
+        }
+
+        return (self::TYPES[$key]['dir'] ?? 'send') === 'return' ? 'return' : 'delivery';
+    }
+
+    /** Pieces of each entry already on challans of a transfer: entry id => pcs. */
+    private function usedQty(string $key, $entryIds): Collection
+    {
+        return TransferChallanItem::query()->where('transfer', $key)->whereIn('entry_id', $entryIds)
+            ->groupBy('entry_id')->selectRaw('entry_id, SUM(qty) AS q')->pluck('q', 'entry_id')->map(fn ($q) => (int) $q);
+    }
+
     /** Why the style doesn't take this transfer (its route), or null when it does. */
     public function routeProblem(OrderPo $po, string $key): ?string
     {
@@ -151,7 +171,8 @@ class TransferChallans
     /**
      * What can go on a challan: one row per save (entries saved together), or per date · hour · line
      * for hourly transfers. Each: po (order_po_id), key (entry ids), date, label, sizes
-     * [size_id(0 = no size) => pcs], total, line, part, remarks, and taken (the challan it is already on).
+     * [size_id(0 = no size) => pcs not on a challan yet], total (of those), entered (all its pcs), line, part,
+     * remarks, and taken (the challans its pieces are already on — a row is done when nothing is left).
      * No style given → every style's rows (the caller keeps only styles whose route takes the transfer).
      */
     public function candidates(string $key, ?OrderPo $po, string $from, string $to, ?int $lineId = null): Collection
@@ -159,21 +180,24 @@ class TransferChallans
         $t = self::TYPES[$key];
         $entries = $this->entryQuery($key, $po, $from, $to, $lineId)->with('line')
             ->orderBy('entry_date')->orderBy('hour_slot')->orderBy('id')->get();
-        $taken = TransferChallanItem::query()->where('transfer', $key)->whereIn('entry_id', $entries->pluck('id'))
-            ->with('challan:id,challan_no')->get()->keyBy('entry_id');
+        $items = TransferChallanItem::query()->where('transfer', $key)->whereIn('entry_id', $entries->pluck('id'))
+            ->with('challan:id,challan_no')->get()->groupBy('entry_id');
         $hours = ProductionFlow::hourSlots();
 
         $groups = $t['hourly']
             ? $entries->groupBy(fn ($e) => $e->order_po_id . '|' . $e->entry_date->format('Y-m-d') . '|' . $e->hour_slot . '|' . $e->line_id)
             : $entries->groupBy(fn ($e) => $e->order_po_id . '|' . $e->created_by . '|' . $e->created_at?->format('Y-m-d H:i:s') . '|' . $e->line_id . '|' . $e->part_name);
 
-        return $groups->map(function (Collection $g) use ($t, $taken, $hours) {
+        return $groups->map(function (Collection $g) use ($t, $items, $hours) {
             $first = $g->first();
             $sizes = [];
+            $entered = 0;
             foreach ($g as $e) {
-                $sizes[(int) $e->size_id] = ($sizes[(int) $e->size_id] ?? 0) + (int) $e->{$t['col']};
+                $left = max(0, (int) $e->{$t['col']} - (int) $items->get($e->id, collect())->sum('qty'));
+                $entered += (int) $e->{$t['col']};
+                $sizes[(int) $e->size_id] = ($sizes[(int) $e->size_id] ?? 0) + $left;
             }
-            $takenBy = $g->map(fn ($e) => $taken->get($e->id)?->challan)->filter()->unique('id')->values();
+            $takenBy = $g->flatMap(fn ($e) => $items->get($e->id, collect())->pluck('challan'))->filter()->unique('id')->values();
 
             return [
                 'po' => (int) $first->order_po_id,
@@ -186,6 +210,7 @@ class TransferChallans
                 'remarks' => $g->pluck('remarks')->filter()->unique()->implode('; '),
                 'sizes' => $sizes,
                 'total' => array_sum($sizes),
+                'entered' => $entered,
                 'taken' => $takenBy,
             ];
         })->values();
@@ -205,25 +230,32 @@ class TransferChallans
                 continue;
             }
             $t = self::TYPES[$key];
+            $used = DB::table('msfl_prod_transfer_challan_items')->where('transfer', $key)->groupBy('entry_id')->selectRaw('entry_id, SUM(qty) AS q');
             $stats = DB::table('msfl_prod_entries as e')
-                ->leftJoin('msfl_prod_transfer_challan_items as i', fn ($j) => $j->on('i.entry_id', '=', 'e.id')->where('i.transfer', '=', $key))
+                ->leftJoinSub($used, 'u', 'u.entry_id', '=', 'e.id')
                 ->where('e.stage', $t['stage'])->where('e.kind', 'production')->whereNull('e.deleted_at')->where('e.' . $t['col'], '>', 0)
                 ->when($t['hourly'], fn ($q) => $q->whereNotNull('e.hour_slot'))
                 ->whereIn('e.order_po_id', $ok->pluck('id'))
                 ->groupBy('e.order_po_id')
-                ->selectRaw('e.order_po_id, COUNT(*) AS n, SUM(CASE WHEN i.id IS NULL THEN 1 ELSE 0 END) AS free,
-                    MIN(e.entry_date) AS d1, MAX(e.entry_date) AS d2, COUNT(DISTINCT i.transfer_challan_id) AS challans, MIN(i.transfer_challan_id) AS challan_id')
+                ->selectRaw("e.order_po_id, COUNT(*) AS n, SUM(CASE WHEN COALESCE(u.q, 0) < e.{$t['col']} THEN 1 ELSE 0 END) AS free,
+                    SUM(CASE WHEN COALESCE(u.q, 0) < e.{$t['col']} THEN e.{$t['col']} - COALESCE(u.q, 0) ELSE 0 END) AS pending,
+                    MIN(e.entry_date) AS d1, MAX(e.entry_date) AS d2")
+                ->get()->keyBy('order_po_id');
+            $papers = DB::table('msfl_prod_transfer_challan_items as i')->join('msfl_prod_entries as e', 'e.id', '=', 'i.entry_id')
+                ->where('i.transfer', $key)->whereIn('e.order_po_id', $ok->pluck('id'))
+                ->groupBy('e.order_po_id')->selectRaw('e.order_po_id, COUNT(DISTINCT i.transfer_challan_id) AS challans, MIN(i.transfer_challan_id) AS challan_id')
                 ->get()->keyBy('order_po_id');
             foreach ($ok as $po) {
                 $row = $stats->get($po->id);
+                $paper = $papers->get($po->id);
                 $icons[$po->id][] = match (true) {
                     ! $row => $this->icon($key, 'none', null, 'nothing sent yet'),
                     $row->free > 0 => $this->icon($key, 'open', route('msfl.production.transfer-challans.create', [
                         'transfer' => $key, 'order_po_id' => $po->id,
                         'from' => Carbon::parse($row->d1)->toDateString(), 'to' => Carbon::parse($row->d2)->toDateString(),
-                    ]), $row->free == $row->n ? 'no challan yet — click to make' : 'challan pending for ' . $row->free . ' of ' . $row->n . ' — click to make'),
-                    $row->challans == 1 => $this->icon($key, 'done', route('msfl.production.transfer-challans.show', $row->challan_id), 'challan done — click to view'),
-                    default => $this->icon($key, 'done', route('msfl.production.transfer-challans.index', ['transfer' => $key, 'order_po_id' => $po->id]), $row->challans . ' challans done — click to see them'),
+                    ]), ! $paper ? 'no challan yet — click to make' : number_format((int) $row->pending) . ' pcs challan pending — click to make'),
+                    $paper && $paper->challans == 1 => $this->icon($key, 'done', route('msfl.production.transfer-challans.show', $paper->challan_id), 'challan done — click to view'),
+                    default => $this->icon($key, 'done', route('msfl.production.transfer-challans.index', ['transfer' => $key, 'order_po_id' => $po->id]), ($paper->challans ?? 0) . ' challans done — click to see them'),
                 };
             }
         }
@@ -239,7 +271,7 @@ class TransferChallans
     {
         $entries = $entries->where('kind', 'production');
         $taken = TransferChallanItem::query()->whereIn('entry_id', $entries->pluck('id'))->with('challan:id,challan_no')->get()
-            ->keyBy(fn ($i) => $i->transfer . '|' . $i->entry_id);
+            ->groupBy(fn ($i) => $i->transfer . '|' . $i->entry_id);
         $routeOk = [];
         $icons = [];
         foreach ($entries as $e) {
@@ -251,13 +283,17 @@ class TransferChallans
                 if (! $routeOk[$key . '|' . $e->order_po_id]) {
                     continue;
                 }
-                $challan = $taken->get($key . '|' . $e->id)?->challan;
+                $on = $taken->get($key . '|' . $e->id, collect());
+                $left = (int) $e->{$t['col']} - (int) $on->sum('qty');
+                $papers = $on->pluck('challan')->filter()->unique('id');
                 $date = $e->entry_date->toDateString();
-                $icons[$e->id][] = $challan
-                    ? $this->icon($key, 'done', route('msfl.production.transfer-challans.show', $challan->id), 'challan ' . $challan->challan_no . ' — click to view')
-                    : $this->icon($key, 'open', route('msfl.production.transfer-challans.create', array_filter([
+                $icons[$e->id][] = match (true) {
+                    $left > 0 => $this->icon($key, 'open', route('msfl.production.transfer-challans.create', array_filter([
                         'transfer' => $key, 'order_po_id' => $e->order_po_id, 'from' => $date, 'to' => $date, 'line_id' => $e->line_id,
-                    ])), 'no challan yet — click to make');
+                    ])), $papers->isEmpty() ? 'no challan yet — click to make' : number_format($left) . ' pcs challan pending — click to make'),
+                    $papers->count() === 1 => $this->icon($key, 'done', route('msfl.production.transfer-challans.show', $papers->first()->id), 'challan ' . $papers->first()->challan_no . ' — click to view'),
+                    default => $this->icon($key, 'done', route('msfl.production.transfer-challans.index', ['transfer' => $key, 'order_po_id' => $e->order_po_id]), 'challans ' . $papers->pluck('challan_no')->implode(', ') . ' — click to see them'),
+                };
             }
         }
 
@@ -278,15 +314,18 @@ class TransferChallans
         ];
     }
 
-    /** Makes a challan from the picked candidate keys (comma-separated entry ids); its date is the last entry's. */
-    public function create(string $key, OrderPo $po, string $from, string $to, ?int $lineId, array $picked, ?string $remarks): TransferChallan
-    {
-        return DB::transaction(function () use ($key, $po, $from, $to, $lineId, $picked, $remarks) {
-            OrderPo::query()->whereKey($po->id)->lockForUpdate()->first();
-            $draft = $this->draft($key, $po, $from, $to, $lineId, $picked, $remarks);
+    /** Party fields of a delivery / return challan (the outside factory, receiver, vehicle). */
+    public const PARTY_FIELDS = ['to_name', 'to_address', 'to_contact', 'receiver_name', 'receiver_contact', 'vehicle_no'];
 
-            $challan = TransferChallan::create(collect($draft->getAttributes())->only(['transfer', 'challan_date', 'order_po_id', 'remarks', 'created_by'])->all()
-                + ['challan_no' => TransferChallan::nextNo(Carbon::parse($draft->challan_date))]);
+    /** Makes a challan from the picked candidate keys (comma-separated entry ids); its date is the last entry's. */
+    public function create(string $key, OrderPo $po, string $from, string $to, ?int $lineId, array $picked, ?string $remarks, ?array $qty = null, array $party = []): TransferChallan
+    {
+        return DB::transaction(function () use ($key, $po, $from, $to, $lineId, $picked, $remarks, $qty, $party) {
+            OrderPo::query()->whereKey($po->id)->lockForUpdate()->first();
+            $draft = $this->draft($key, $po, $from, $to, $lineId, $picked, $remarks, $qty, $party);
+
+            $challan = TransferChallan::create(collect($draft->getAttributes())->except(['challan_no'])->all()
+                + ['challan_no' => TransferChallan::nextNo(Carbon::parse($draft->challan_date), $draft->kind)]);
             foreach ($draft->items as $item) {
                 $challan->items()->create($item->getAttributes());
             }
@@ -297,33 +336,65 @@ class TransferChallans
 
     /**
      * The challan the picked rows would make, not saved (no number, items not stored) — for Preview,
-     * and what create() saves. Same checks as making it: rows of this transfer / style / dates, not on a challan.
+     * and what create() saves. Rows must be of this transfer / style / dates with pieces not on a challan yet.
+     * Delivery / return challans: $qty [candidate key => [size id => pcs]] may give fewer pieces than
+     * are left (never more); the rest stays for another challan. In-house transfers take all that is left.
      */
-    public function draft(string $key, OrderPo $po, string $from, string $to, ?int $lineId, array $picked, ?string $remarks): TransferChallan
+    public function draft(string $key, OrderPo $po, string $from, string $to, ?int $lineId, array $picked, ?string $remarks, ?array $qty = null, array $party = []): TransferChallan
     {
         $t = self::TYPES[$key];
-        $ids = collect($picked)->flatMap(fn ($k) => explode(',', (string) $k))->map(fn ($id) => (int) $id)->filter()->unique()->values();
+        $kind = self::kindFor($key);
+        $groups = collect($picked)->mapWithKeys(fn ($k) => [(string) $k => collect(explode(',', (string) $k))->map(fn ($id) => (int) $id)->filter()->unique()->values()])
+            ->filter(fn ($ids) => $ids->isNotEmpty());
+        $ids = $groups->flatten()->unique()->values();
         if ($ids->isEmpty()) {
             throw ValidationException::withMessages(['picked' => 'Tick at least one row.']);
         }
-        $entries = $this->entryQuery($key, $po, $from, $to, $lineId)->whereIn('id', $ids)->get();
+        $entries = $this->entryQuery($key, $po, $from, $to, $lineId)->whereIn('id', $ids)->orderBy('id')->get()->keyBy('id');
         if ($entries->count() !== $ids->count()) {
             throw ValidationException::withMessages(['picked' => 'Some rows are not entries of this transfer, style and dates any more — open the page again.']);
         }
-        $taken = TransferChallanItem::query()->where('transfer', $key)->whereIn('entry_id', $ids)->with('challan:id,challan_no')->get();
-        if ($taken->isNotEmpty()) {
-            throw ValidationException::withMessages(['picked' => 'Already on challan ' . $taken->pluck('challan.challan_no')->filter()->unique()->implode(', ') . '.']);
+        $used = $this->usedQty($key, $ids);
+        $left = $entries->map(fn ($e) => max(0, (int) $e->{$t['col']} - (int) ($used[$e->id] ?? 0)));
+
+        // Pieces per entry: all that is left, or (delivery / return) the size's given pcs spread over its entries.
+        $take = [];
+        foreach ($groups as $gKey => $gIds) {
+            foreach ($gIds->map(fn ($id) => $entries[$id])->groupBy(fn ($e) => (int) $e->size_id) as $sizeId => $sizeEntries) {
+                $room = $sizeEntries->sum(fn ($e) => $left[$e->id]);
+                $want = $room;
+                if ($kind !== 'transfer' && $qty !== null && isset($qty[$gKey][$sizeId])) {
+                    $want = (int) $qty[$gKey][$sizeId];
+                    if ($want < 0 || $want > $room) {
+                        throw ValidationException::withMessages(['qty' => "A size's pieces can be 0 to {$room} (what is left of the entry), not {$want}."]);
+                    }
+                }
+                foreach ($sizeEntries as $e) {
+                    $n = min($want, $left[$e->id]);
+                    $take[$e->id] = $n;
+                    $want -= $n;
+                }
+            }
         }
+        $take = array_filter($take);
+        if (! $take) {
+            $taken = TransferChallanItem::query()->where('transfer', $key)->whereIn('entry_id', $ids)->with('challan:id,challan_no')->get();
+            throw ValidationException::withMessages(['picked' => $taken->isNotEmpty()
+                ? 'Already on challan ' . $taken->pluck('challan.challan_no')->filter()->unique()->implode(', ') . '.'
+                : 'Nothing to put on the challan — every piece is 0.']);
+        }
+        $picks = $entries->only(array_keys($take));
 
         $challan = new TransferChallan([
             'challan_no' => 'PREVIEW',
             'transfer' => $key,
-            'challan_date' => $entries->max(fn ($e) => $e->entry_date->format('Y-m-d')),
+            'kind' => $kind,
+            'challan_date' => $picks->max(fn ($e) => $e->entry_date->format('Y-m-d')),
             'order_po_id' => $po->id,
             'remarks' => $remarks,
             'created_by' => auth()->id(),
-        ]);
-        $challan->setRelation('items', $entries->map(fn ($e) => new TransferChallanItem([
+        ] + ($kind === 'transfer' ? [] : collect($party)->only(self::PARTY_FIELDS)->map(fn ($v) => $v === null ? null : trim((string) $v))->all()));
+        $challan->setRelation('items', new \Illuminate\Database\Eloquent\Collection($picks->values()->map(fn ($e) => new TransferChallanItem([
             'transfer' => $key,
             'entry_id' => $e->id,
             'entry_date' => $e->entry_date,
@@ -331,9 +402,9 @@ class TransferChallans
             'size_id' => $e->size_id,
             'line_id' => $e->line_id,
             'part_name' => $e->part_name,
-            'qty' => (int) $e->{$t['col']},
+            'qty' => $take[$e->id],
             'remarks' => $e->remarks,
-        ]))->pipe(fn ($c) => new \Illuminate\Database\Eloquent\Collection($c->all())));
+        ]))->all()));
 
         return $challan;
     }
@@ -395,6 +466,7 @@ class TransferChallans
             'lines' => $lineNames->implode(', '),
             'item' => $po?->style?->name ?: ($po?->style?->productType?->name ?? ''),
             'outside' => self::isOutside($challan->transfer),
+            'kind' => $challan->kind ?? 'transfer',
         ];
     }
 

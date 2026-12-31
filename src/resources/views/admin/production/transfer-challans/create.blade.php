@@ -3,6 +3,11 @@
 @php
     use ME\MerchandisingSfl\Services\TransferChallans as TC;
     $type = $key ? TC::TYPES[$key] : null;
+    // Embroidery / Washing outside → Delivery (sent) or Return (back) Challan: outside factory fields, pieces can be lowered.
+    $kind = $key ? TC::kindFor($key) : 'transfer';
+    $outsidePaper = $kind !== 'transfer';
+    $paperTitle = \ME\MerchandisingSfl\Models\Production\TransferChallan::KINDS[$kind][0];
+    $qtyBox = fn ($c, $sid) => '<input type="number" name="qty[' . e($c['key']) . '][' . $sid . ']" value="' . (int) ($c['sizes'][$sid] ?? 0) . '" min="0" max="' . (int) ($c['sizes'][$sid] ?? 0) . '" class="form-control form-control-sm text-right tc-qty" style="width:72px;display:inline-block">';
 @endphp
 
 @section('title')
@@ -49,7 +54,7 @@
                 </div>
             </form>
             @if($type)
-                <p class="small text-muted mb-3">From: <strong>{{ $type['source'] }}</strong>@if($type['hourly']) — one row per hour (sewing output is one total, no sizes)@endif. One challan holds one style: each style has its own table and Make Challan.@if(TC::isOutside($key)) <span class="badge badge-warning">Outside</span>@endif</p>
+                <p class="small text-muted mb-3">From: <strong>{{ $type['source'] }}</strong>@if($type['hourly']) — one row per hour (sewing output is one total, no sizes)@endif. One challan holds one style: each style has its own table and Make Challan.@if($outsidePaper) <span class="badge badge-warning">Outside → {{ $paperTitle }}</span> Pieces come from the entry; they can be lowered (not raised) — the rest stays for another challan.@endif</p>
             @endif
 
             {{-- Step 2: per style, tick the rows that go on its challan --}}
@@ -64,7 +69,7 @@
                             $gpo = $g['po'];
                             $cols = $g['cols'];
                             $rows = $g['rows'];
-                            $free = $rows->filter(fn ($c) => $c['taken']->isEmpty());
+                            $free = $rows->filter(fn ($c) => $c['total'] > 0);
                             $noSize = ! $type['hourly'] && $rows->contains(fn ($c) => isset($c['sizes'][0]));
                         @endphp
                         <form method="POST" action="{{ route('msfl.production.transfer-challans.store') }}" class="tc-group mb-4" data-group="{{ $gi }}">
@@ -79,6 +84,18 @@
                                 <span class="text-muted">— {{ $gpo->order->buyer->name ?? '' }} · {{ $gpo->po_no ?? '' }}</span>
                                 <span class="badge badge-light">{{ number_format($rows->sum('total')) }} pcs</span>
                             </h6>
+                            @if($outsidePaper && $free->isNotEmpty())
+                                {{-- The outside factory and who takes the pieces: typed each time. --}}
+                                <div class="row">
+                                    <div class="col-md-3 mb-2"><label class="form-label">{{ $kind === 'return' ? 'From' : 'To' }} ({{ $type['outside'] === 'washing' ? 'Wash' : 'Embroidery' }} factory) <span class="text-danger">*</span></label><input type="text" name="to_name" maxlength="150" class="form-control form-control-sm" required></div>
+                                    <div class="col-md-3 mb-2"><label class="form-label">Address</label><input type="text" name="to_address" maxlength="255" class="form-control form-control-sm"></div>
+                                    <div class="col-md-2 mb-2"><label class="form-label">Contact No</label><input type="text" name="to_contact" maxlength="50" class="form-control form-control-sm"></div>
+                                    <div class="col-md-2 mb-2"><label class="form-label">Vehicle No</label><input type="text" name="vehicle_no" maxlength="50" class="form-control form-control-sm"></div>
+                                    <div class="col-md-2 mb-2"></div>
+                                    <div class="col-md-3 mb-2"><label class="form-label">Receiver Name</label><input type="text" name="receiver_name" maxlength="100" class="form-control form-control-sm"></div>
+                                    <div class="col-md-3 mb-2"><label class="form-label">Receiver Contact</label><input type="text" name="receiver_contact" maxlength="50" class="form-control form-control-sm"></div>
+                                </div>
+                            @endif
                             <div class="table-responsive">
                                 <table class="table table-bordered table-sm align-middle mb-2">
                                     <thead>
@@ -92,19 +109,20 @@
                                     </thead>
                                     <tbody>
                                         @foreach($rows as $c)
-                                            @php $isTaken = $c['taken']->isNotEmpty(); @endphp
+                                            @php $isTaken = $c['total'] <= 0; $edit = $outsidePaper && ! $isTaken; @endphp
                                             <tr class="{{ $isTaken ? 'text-muted' : '' }}">
                                                 <td><input type="checkbox" name="picked[]" value="{{ $c['key'] }}" class="tc-pick" @checked(! $isTaken) @disabled($isTaken)></td>
                                                 <td class="text-nowrap">{{ $c['date']->format('d-M-Y') }}</td>
                                                 <td class="text-nowrap">{{ $c['label'] }}</td>
                                                 <td>{{ $c['line'] ?? '-' }}</td>
                                                 @unless($type['hourly'])<td>{{ $c['part'] ?? '-' }}</td>@endunless
-                                                @unless($type['hourly'])@foreach($cols as $sid => $name)<td class="text-right">{{ $c['sizes'][$sid] ?? '' }}</td>@endforeach @endunless
-                                                @if($noSize)<td class="text-right">{{ $c['sizes'][0] ?? '' }}</td>@endif
-                                                <td class="text-right"><strong>{{ number_format($c['total']) }}</strong></td>
+                                                @unless($type['hourly'])@foreach($cols as $sid => $name)<td class="text-right">@if($edit && ! empty($c['sizes'][$sid])){!! $qtyBox($c, $sid) !!}@else{{ $isTaken ? '' : ($c['sizes'][$sid] ?? '') }}@endif</td>@endforeach @endunless
+                                                @if($noSize)<td class="text-right">@if($edit && ! empty($c['sizes'][0])){!! $qtyBox($c, 0) !!}@else{{ $isTaken ? '' : ($c['sizes'][0] ?? '') }}@endif</td>@endif
+                                                <td class="text-right">@if($edit && $type['hourly']){!! $qtyBox($c, 0) !!}@else<strong class="tc-row-total">{{ number_format($isTaken ? $c['entered'] : $c['total']) }}</strong>@endif
+                                                    @if(! $isTaken && $c['total'] < $c['entered'])<br><small class="text-muted">left of {{ number_format($c['entered']) }}</small>@endif</td>
                                                 <td class="small">{{ $c['remarks'] }}</td>
                                                 <td class="text-nowrap">
-                                                    @foreach($c['taken'] as $ch)<a href="{{ route('msfl.production.transfer-challans.show', $ch->id) }}">{{ $ch->challan_no }}</a>@endforeach
+                                                    @foreach($c['taken'] as $ch)<a href="{{ route('msfl.production.transfer-challans.show', $ch->id) }}">{{ $ch->challan_no }}</a>{{ $loop->last ? '' : ', ' }}@endforeach
                                                 </td>
                                             </tr>
                                         @endforeach
@@ -124,7 +142,7 @@
                                     </div>
                                 </div>
                             @else
-                                <p class="small text-muted mb-0">Every row of this style is already on a challan.</p>
+                                <p class="small text-muted mb-0">Every piece of this style is already on a challan.</p>
                             @endif
                         </form>
                     @endforeach
@@ -137,6 +155,15 @@
 @include('merchandising-sfl::admin.partials.select2-init')
 <script>
     (function () {
+        // Delivery / Return: a row's total follows its size boxes.
+        document.querySelectorAll('.tc-qty').forEach(function (box) {
+            box.addEventListener('input', function () {
+                var tr = box.closest('tr'), sum = 0;
+                tr.querySelectorAll('.tc-qty').forEach(function (b) { sum += parseInt(b.value || 0, 10); });
+                var cell = tr.querySelector('.tc-row-total');
+                if (cell) cell.textContent = sum.toLocaleString();
+            });
+        });
         // Tick-all of each style's table ticks only that table's free rows.
         document.querySelectorAll('.tc-group').forEach(function (form) {
             var all = form.querySelector('.tc-all');
