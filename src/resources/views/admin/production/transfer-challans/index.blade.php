@@ -110,7 +110,7 @@
                                 </div>
                             </div>
                         @endforeach
-                        <small class="text-muted">Outside = the work is done by another factory; its challans show "Outside".</small>
+                        <small class="text-muted">In-house = Transfer Challan. Outside = the work is done by another factory: Delivery Challan when the pieces are sent, Return Challan when they come back (factory, receiver and vehicle on it).</small>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-sm ui-act ui-act-cancel" data-dismiss="modal"><i class="fa-solid fa-ban"></i> Cancel</button>

@@ -11,7 +11,7 @@
 @endphp
 
 @section('title')
-    <title>{{ websiteTitle('New Transfer Challan') }}</title>
+    <title>{{ websiteTitle('New ' . $paperTitle) }}</title>
 @endsection
 
 @section('contents')
@@ -20,7 +20,7 @@
 
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h4 class="mb-0">New Transfer Challan</h4>
+            <h4 class="mb-0">New {{ $paperTitle }}</h4>
             <a href="{{ route('msfl.production.transfer-challans.index') }}" class="btn btn-sm ui-act ui-act-back" title="Back"><i class="fa-solid fa-arrow-left"></i> Back</a>
         </div>
         <div class="card-body">
@@ -137,7 +137,7 @@
                                     </div>
                                     <div class="col-md-6 mb-2">
                                         <button type="submit" formaction="{{ route('msfl.production.transfer-challans.preview') }}" formtarget="_blank" class="btn btn-sm ui-act ui-act-view" title="Preview: the challan as it would print, not saved"><i class="fa-solid fa-eye"></i> Preview</button>
-                                        <button type="submit" class="btn btn-sm ui-act ui-act-save" title="Make Challan"><i class="fa-solid fa-file-circle-plus"></i> Make Challan</button>
+                                        <button type="submit" class="btn btn-sm ui-act ui-act-save" title="Make {{ $paperTitle }}"><i class="fa-solid fa-file-circle-plus"></i> Make {{ $outsidePaper ? $paperTitle : 'Challan' }}</button>
                                         <span class="small text-muted ml-2">Tick one row for one transfer's challan, or several for one challan of them all.</span>
                                     </div>
                                 </div>
