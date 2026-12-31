@@ -13,7 +13,7 @@ use ME\MerchandisingSfl\Models\Production\Entry;
 /**
  * The production route of a PO and its piece balances.
  *
- *   cutting → [embroidery] → sewing → [washing] → finishing → final QC → packing
+ *   cutting → [embroidery] → sewing → [washing] → finishing → packing → Buyer QC (final_qc)
  *
  * Embroidery and washing apply only when the PO says so. Each stage takes in
  * what the previous stage passed (cutting "passes" every piece it cuts):
@@ -49,8 +49,8 @@ class ProductionFlow
         'sewing' => ['Sewing', 'fa-solid fa-shirt', true],
         'washing' => ['Washing', 'fa-solid fa-soap', false],
         'finishing' => ['Finishing', 'fa-solid fa-wand-magic-sparkles', false],
-        'final_qc' => ['Buyer QC', 'fa-solid fa-clipboard-check', false],
         'packing' => ['Packing', 'fa-solid fa-box', false],
+        'final_qc' => ['Buyer QC', 'fa-solid fa-clipboard-check', false],
     ];
 
     /** Entry kinds: production (stage screens), QC and Rework screens. */
@@ -83,9 +83,9 @@ class ProductionFlow
         return 'Transfer to ' . match ($stage) {
             'embroidery' => 'Cutting',
             'washing' => 'Finishing',
-            'finishing' => 'Buyer QC',
-            'final_qc' => 'Packing',
-            'packing' => 'Shipment',
+            'finishing' => 'Packing',
+            'packing' => 'Buyer QC',
+            'final_qc' => 'Shipment',
             default => 'Next',
         };
     }
@@ -136,7 +136,7 @@ class ProductionFlow
             $po->needs_embroidery ? 'embroidery' : null,
             'sewing',
             $po->needs_washing ? 'washing' : null,
-            'finishing', 'final_qc', 'packing',
+            'finishing', 'packing', 'final_qc', // Buyer QC checks the packed goods
         ]));
     }
 

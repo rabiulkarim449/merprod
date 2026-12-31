@@ -9,7 +9,7 @@ use ME\MerchandisingSfl\Models\OrderPo;
 use ME\MerchandisingSfl\Services\ProductionFlow;
 
 /**
- * Daily Finishing & Packing — one row per PO for the day, the finishing → Buyer QC → packing area
+ * Daily Finishing & Packing — one row per PO for the day, the finishing → packing → Buyer QC area
  * as one flow: received into finishing, rejected anywhere in it, packed out of it.
  */
 class FinishingPacking extends OpsReport

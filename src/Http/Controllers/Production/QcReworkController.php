@@ -334,7 +334,7 @@ class QcReworkController extends Controller
     }
 
     /**
-     * Steps per screen: QC is step-wise (Buyer QC is its own stage; nothing to check after packing),
+     * Steps per screen: QC is step-wise (Buyer QC is its own stage and checks the packed goods; packing has no step QC),
      * Rework covers every step that can hold rework, Buyer QC included.
      */
     public static function stages(string $kind): array

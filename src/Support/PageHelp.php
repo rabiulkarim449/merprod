@@ -669,7 +669,7 @@ class PageHelp
                     'নিচের <strong>After packing</strong> বক্সে style ধরে দেখায়: pack হয়েছে → Finish Store-এ এসেছে → shipment হয়েছে → invoice হয়েছে। <strong>Receive in Finish Store</strong> বাটনে Inventory-র Finish Store receive খোলে PO বাছা অবস্থায়।',
                 ],
                 'example' => 'PO KK-SFL-52-26: 267504 Mustard order 35, cut 35, ship 34 (−1, Marketing Sample); 267505 Khaki 20 / 20 / 19।',
-                'before' => 'Packing / Buyer QC',
+                'before' => 'Packing → Buyer QC',
                 'after' => 'Finish Store (Inventory) → Commercial Invoice → Shipment → Delivery Challan',
             ],
             'production.hourly-report' => [
@@ -725,10 +725,10 @@ class PageHelp
             ],
             'production.entries.sewing' => $stage('Sewing', 'Line-এ সেলাই — দিনে কোন line কত pcs নিল, কত pass, rework, reject। Reject কোন part-এ আর কোন মেশিনে হয়েছে তাও দেওয়া যায় (মেশিন optional)।', 'Cutting / Embroidery', 'Washing (থাকলে) / Finishing', 'ধরুন Line 2-এ আজ 200 input, 180 pass, 12 rework (open seam), 3 reject (needle hole — front part, একটা SNLS মেশিনে)।'),
             'production.entries.washing' => $stage('Washing', 'Garment wash — শুধু সেই PO-তে যেখানে "needs washing" টিক দেওয়া। পাঠানো ("Send to Washing") আর ফেরত ("Receive from Washing") আলাদা entry, আলাদা তারিখে।', 'Sewing', 'Finishing', 'Ladies Denim Jacket (Stone Wash): 480 input, 478 pass, 2 reject (shade)।'),
-            'production.entries.finishing' => $stage('Finishing', 'Thread cutting, ironing, button, tag লাগানো ইত্যাদি। <strong>Receive in Finishing</strong> (কত pcs এলো) আর <strong>Finishing Output</strong> (কত শেষ হলো) আলাদা entry, আলাদা দিনে। Style · Color বাছলেই Sewing-এর মতো সব size-এর table আসে — কত নেওয়া যায় দেখায়, <strong>Fill all</strong> চাপলে বাকি সবটা বসে যায়।', 'Sewing / Washing', 'Buyer QC', 'ধরুন 950 pcs input, 950 pass।'),
+            'production.entries.finishing' => $stage('Finishing', 'Thread cutting, ironing, button, tag লাগানো ইত্যাদি। <strong>Receive in Finishing</strong> (কত pcs এলো) আর <strong>Finishing Output</strong> (কত শেষ হলো) আলাদা entry, আলাদা দিনে। Style · Color বাছলেই Sewing-এর মতো সব size-এর table আসে — কত নেওয়া যায় দেখায়, <strong>Fill all</strong> চাপলে বাকি সবটা বসে যায়।', 'Sewing / Washing', 'Packing', 'ধরুন 950 pcs input, 950 pass।'),
             'production.entries.final_qc' => ['actions' => ['create' => 'Reject / Rework-এর Detail-এ প্রতিটা row-এ <strong>Severity</strong> (Critical / Major / Minor) বাছা বাধ্যতামূলক — DHU রিপোর্টে এটাই গোনা হয়।', 'edit' => 'Detail-এ প্রতিটা row-এ <strong>Severity</strong> বাছুন (আগের entry-তে না থাকলে এখন বাছতে হবে)।']]
-                + $stage('Buyer QC', '<strong>Buyer QC</strong> — তৈরি পোশাকের (ready product) QC, Finishing শেষ হওয়া pcs Packing-এর আগে buyer-এর মান অনুযায়ী check। এটা step-wise QC (Production → QC) থেকে আলাদা। Pass হওয়া pcs-ই Packing নিতে পারে; alter / rework ঠিক হলে Production → Rework → Buyer QC card-এ দিন।', 'Finishing', 'Packing', 'ধরুন 950 input, 945 pass, 5 reject (stain)।'),
-            'production.entries.packing' => $stage('Packing', 'Polybag, carton-এ ভরা। <strong>Receive in Packing</strong> আর <strong>Packed (Output)</strong> আলাদা entry; size-এর table, <strong>Fill all</strong>। Packed qty-ই Inventory-র <strong>Finish Store</strong>-এ receive করা যায় (তার বেশি না)।', 'Buyer QC', 'Inventory → Finish Store receive', '945 pcs packed → Inventory-তে সর্বোচ্চ 945 pcs Finish Store-এ receive করা যাবে।'),
+                + $stage('Buyer QC', '<strong>Buyer QC</strong> — তৈরি পোশাকের (ready product) শেষ QC — <strong>Packing হয়ে যাওয়া</strong> pcs shipment-এর আগে buyer-এর মান অনুযায়ী check। এটা step-wise QC (Production → QC) থেকে আলাদা। যত pcs packed, তার বেশি Buyer QC-তে নেওয়া যায় না; alter / rework ঠিক হলে Production → Rework → Buyer QC card-এ দিন।', 'Packing', 'Inventory → Finish Store / Shipment', 'ধরুন 950 input, 945 pass, 5 reject (stain)।'),
+            'production.entries.packing' => $stage('Packing', 'Polybag, carton-এ ভরা। <strong>Receive in Packing</strong> আর <strong>Packed (Output)</strong> আলাদা entry; size-এর table, <strong>Fill all</strong>। Packed qty-ই Inventory-র <strong>Finish Store</strong>-এ receive করা যায় (তার বেশি না)। Packed pcs-ই পরে <strong>Buyer QC</strong>-তে যায়।', 'Finishing', 'Buyer QC', '945 pcs packed → Inventory-তে সর্বোচ্চ 945 pcs Finish Store-এ receive করা যাবে।'),
 
             'production.transfer-challans' => [
                 'title' => 'Transfer Challan',
