@@ -21,6 +21,7 @@
                     {{-- Sewing is entered line by line on the Sewing board. --}}
                     <a href="{{ route('msfl.production.sewing.input') }}" class="btn btn-sm ui-act ui-act-line-input" title="Line Input"><i class="fa-solid fa-arrow-right-to-bracket"></i> Line Input</a>
                     <a href="{{ route('msfl.production.sewing.hourly') }}" class="btn btn-sm ui-act ui-act-hourly-output" title="Hourly Output"><i class="fa-solid fa-clock"></i> Hourly Output</a>
+                    <a href="{{ route('msfl.production.sewing.inputs') }}" class="btn btn-sm ui-act ui-act-nav" title="Input Entries"><i class="fa-solid fa-list-check"></i> Input Entries</a>
                     <a href="{{ route('msfl.production.sewing.index') }}" class="btn btn-sm ui-act ui-act-nav" title="Board"><i class="fa-solid fa-table"></i> Board</a>
                 @elseif(in_array($stage, \ME\MerchandisingSfl\Services\ProductionFlow::SPLIT_STAGES, true))
                     {{-- Sent and received back on their own dates. --}}

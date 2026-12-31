@@ -553,6 +553,7 @@ class PageHelp
                     '<strong>Hourly Output</strong>: তারিখ, Line, Style · Color আর ঘণ্টা (যেমন 9-10 AM) বাছুন। প্রথমবার দিনের Target, Hour, SMV, Operator, Helper দিন (Bulletin থেকে নিজে বসে যায়)। তারপর size অনুযায়ী Output, Reject, Rework লিখুন।',
                     'Board-এ প্রতি ঘণ্টার output, Today, Previous, Grand, Balance, DHU আর Efficiency দেখা যায়। Print চাপলে পুরো sheet print হয়।',
                     'ভুল entry মুছতে <strong>Entries</strong> বাটনে যান।',
+                    '<strong>Input Entries</strong>: প্রতিবারের Line Input এক সারিতে (সব size পাশাপাশি)। ✏️ চাপলে সব size, তারিখ আর remarks একসাথে ঠিক করা যায় — কোনো size বাদ দিতে তার <strong>Remove</strong> বাটন চাপুন (0 লিখলে বাদ যায় না)। 🗑 পুরো input মোছে। Cutting → Sewing challan-এ ওঠা pcs-এর নিচে কমানো, বাদ দেওয়া বা মোছা যায় না।',
                 ],
                 'example' => 'Line 2: Target 300, 8 ঘণ্টা, SMV 11, 20 জন (10 operator + 10 helper) → Work Min 9,600। দিনে 600 output হলে Produced Min 6,600 → Efficiency 68.75%। 600 output, 30 defect → Inspected 630 → DHU = 30 ÷ 630 × 100 = 4.76%।',
                 'before' => 'Cutting (balance) / Embroidery (ফেরত)',

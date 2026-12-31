@@ -330,10 +330,14 @@ class EntryController extends Controller
      * entries from before stages were split can carry both, and hiding either
      * field here would silently zero it out on save.
      */
-    public function edit(string $stage, Entry $entry): View
+    public function edit(string $stage, Entry $entry): View|RedirectResponse
     {
         $this->authorize(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY); // permission Production Edit
         abort_unless($entry->stage === $stage, 404);
+        // A sewing Line Input is edited as its whole save (all sizes at once) on Input Entries.
+        if ($stage === 'sewing' && $entry->kind === 'production' && $entry->hour_slot === null && $entry->input_qty > 0) {
+            return redirect()->route('msfl.production.sewing.inputs.edit', $entry);
+        }
 
         $entry->load(['orderPo.order.buyer', 'orderPo.style', 'orderPo.color', 'size', 'line', 'defects']);
 

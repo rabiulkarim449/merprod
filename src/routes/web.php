@@ -232,6 +232,11 @@ Route::middleware($route['middleware'] ?? ['web', 'auth'])
                 Route::get('hourly', [SewingController::class, 'hourlyForm'])->name('hourly');
                 Route::post('hourly', [SewingController::class, 'storeHourly'])->name('hourly.store');
                 Route::get('entries', [EntryController::class, 'index'])->defaults('stage', 'sewing')->name('entries');
+                // Input Entries: one row per Line Input save — edit all its sizes at once / delete it.
+                Route::get('inputs', [SewingController::class, 'inputs'])->name('inputs');
+                Route::get('inputs/{entry}/edit', [SewingController::class, 'editInput'])->whereNumber('entry')->name('inputs.edit');
+                Route::put('inputs/{entry}', [SewingController::class, 'updateInput'])->whereNumber('entry')->name('inputs.update');
+                Route::delete('inputs/{entry}', [SewingController::class, 'destroyInput'])->whereNumber('entry')->name('inputs.destroy');
             });
 
             // Transfer Challan: section → section paper made from saved entries (two copies per A4 landscape print).

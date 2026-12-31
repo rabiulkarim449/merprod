@@ -154,12 +154,12 @@ class ProductionFlow
      * Embroidery is part-wise: its row also has 'parts' => [part => same keys]; the
      * stage pass is the garments whose every embroidery part came back (min over
      * parts), and sewing takes from min(cutting pass, that).
-     * $ignoreEntryId leaves one entry out (used when re-checking an edit).
+     * $ignoreEntryId leaves one entry (or a list of entries, e.g. one Line Input save) out (used when re-checking an edit).
      * $sizeId: the same figures for one size only (cut of that size, entries of that size).
      *
      * @return array<string, array<string, mixed>>
      */
-    public function summary(OrderPo $po, ?int $ignoreEntryId = null, ?int $sizeId = null): array
+    public function summary(OrderPo $po, int|array|null $ignoreEntryId = null, ?int $sizeId = null): array
     {
         $cut = $sizeId
             ? (int) CuttingSize::query()->where('size_id', $sizeId)
@@ -293,7 +293,7 @@ class ProductionFlow
      *
      * @param array{input_qty:int, pass_qty:int, rework_qty:int, reject_qty:int} $qty
      */
-    public function validate(OrderPo $po, string $stage, array $qty, ?int $ignoreEntryId = null, ?string $part = null, ?int $sizeId = null): array
+    public function validate(OrderPo $po, string $stage, array $qty, int|array|null $ignoreEntryId = null, ?string $part = null, ?int $sizeId = null): array
     {
         if (! in_array($stage, $this->route($po), true)) {
             $what = $stage === 'embroidery' ? 'embroidery' : 'washing';

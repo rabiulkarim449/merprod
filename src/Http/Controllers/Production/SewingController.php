@@ -238,6 +238,233 @@ class SewingController extends Controller
             ->with('success', $message);
     }
 
+    // ---------------------------------------------------------------- Input Entries
+
+    /**
+     * Input Entries: Line Input saves, one row each (the sizes of one save side by side), newest first.
+     * Filters: From – To (default the last 30 days), line, style.
+     */
+    public function inputs(Request $request): View
+    {
+        $this->authorize('msfl_prod_entry.list');
+        $from = $request->filled('from') ? $this->date($request, 'from') : today()->subDays(30);
+        $to = $request->filled('to') ? $this->date($request, 'to') : today();
+
+        $groups = $this->inputQuery()
+            ->whereDate('entry_date', '>=', $from)->whereDate('entry_date', '<=', $to)
+            ->when($request->filled('line_id'), fn ($q) => $q->where('line_id', $request->integer('line_id')))
+            ->when($request->filled('order_po_id'), fn ($q) => $q->where('order_po_id', $request->integer('order_po_id')))
+            ->with(['orderPo.order.buyer', 'orderPo.style', 'orderPo.color', 'size', 'line', 'creator'])
+            ->orderByDesc('entry_date')->orderByDesc('created_at')->orderBy('id')->get()
+            ->groupBy(fn (Entry $e) => $this->saveKey($e))->values();
+
+        $perPage = $this->perPage(25);
+        $page = max(1, $request->integer('page', 1));
+        $rows = new \Illuminate\Pagination\LengthAwarePaginator($groups->forPage($page, $perPage)->values(), $groups->count(), $perPage, $page,
+            ['path' => $request->url(), 'query' => $request->query()]);
+        $challans = app(\ME\MerchandisingSfl\Services\TransferChallans::class);
+
+        return view('merchandising-sfl::admin.production.sewing.inputs', [
+            'rows' => $rows,
+            'icons' => $rows->getCollection()->map(fn ($g) => $challans->saveIcons($g))->all(),
+            'from' => $from,
+            'to' => $to,
+            'lines' => Lookups::lines(),
+            'pos' => Lookups::productionPos(),
+        ]);
+    }
+
+    /** One Line Input save: all its sizes in one grid (qty, date, remarks); a size comes off only by its Remove button. */
+    public function editInput(Entry $entry): View
+    {
+        $this->authorize(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY); // permission Production Edit
+        $group = $this->saveGroup($entry);
+        $po = $group->first()->orderPo->load(['order.buyer', 'style', 'color', 'sizes.size']);
+        $used = app(\ME\MerchandisingSfl\Services\TransferChallans::class)->usedQty('cutting_sewing', $group->pluck('id'));
+        $bySize = $group->keyBy(fn ($e) => (int) $e->size_id);
+
+        // Every size of the PO (plus any size of the save no longer on the PO): balance without this save, its qty, on challan.
+        $sizes = Size::displaySort($po->sizes->pluck('size')->filter()->merge($group->pluck('size')->filter())->unique('id'));
+        $rows = $sizes->map(function (Size $s) use ($po, $group, $bySize, $used) {
+            $e = $bySize->get($s->id);
+            $sewing = $this->flow->summary($po, $group->pluck('id')->all(), $s->id)['sewing'];
+
+            return [
+                'size' => $s, 'entry' => $e, 'qty' => $e ? (int) $e->input_qty : null,
+                'balance' => (int) $sewing['available'], 'on_challan' => $e ? (int) ($used[$e->id] ?? 0) : 0,
+            ];
+        })->values();
+
+        return view('merchandising-sfl::admin.production.sewing.input-edit', [
+            'entry' => $group->first(),
+            'group' => $group,
+            'po' => $po,
+            'rows' => $rows,
+            'onChallan' => (int) $used->sum(),
+        ]);
+    }
+
+    public function updateInput(Request $request, Entry $entry): RedirectResponse
+    {
+        $this->authorize(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY);
+        $group = $this->saveGroup($entry);
+        $first = $group->first();
+        $data = $request->validate([
+            'entry_date' => ['required', 'date', 'before_or_equal:today'],
+            'remarks' => ['nullable', 'string', 'max:255'],
+            'sizes' => ['required', 'array'],
+            'sizes.*.qty' => ['nullable', 'integer', 'min:0'],
+            'sizes.*.remove' => ['nullable', 'boolean'],
+        ]);
+        $po = $first->orderPo->load('sizes.size');
+        $used = app(\ME\MerchandisingSfl\Services\TransferChallans::class)->usedQty('cutting_sewing', $group->pluck('id'));
+        $bySize = $group->keyBy(fn ($e) => (int) $e->size_id);
+        $names = $po->sizes->pluck('size.name', 'size_id')->union($group->pluck('size.name', 'size_id'));
+
+        // What happens to each size: keep (new qty) / remove (its Remove button) / add (a size the save didn't have).
+        $errors = [];
+        $keep = $remove = $add = [];
+        foreach ($names as $sizeId => $name) {
+            $row = $data['sizes'][$sizeId] ?? [];
+            $qty = isset($row['qty']) && $row['qty'] !== '' ? (int) $row['qty'] : null;
+            $e = $bySize->get((int) $sizeId);
+            $onChallan = $e ? (int) ($used[$e->id] ?? 0) : 0;
+            if (! $e) {
+                if ($qty) {
+                    $add[(int) $sizeId] = $qty;
+                }
+            } elseif (! empty($row['remove'])) {
+                if ($onChallan > 0) {
+                    $errors["sizes.{$sizeId}"] = "Size {$name}: {$onChallan} pcs are on a Cutting → Sewing challan — it can't be removed.";
+                } elseif ($e->pass_qty || $e->rework_qty || $e->reject_qty) {
+                    $errors["sizes.{$sizeId}"] = "Size {$name}: this entry also has output — fix it from Entries.";
+                } else {
+                    $remove[] = $e;
+                }
+            } elseif (! $qty) {
+                // A 0 / empty box never takes a size off by mistake: that is the Remove button's job.
+                $errors["sizes.{$sizeId}"] = "Size {$name}: enter the input qty — to take this size off, press its Remove button.";
+            } elseif ($qty < $onChallan) {
+                $errors["sizes.{$sizeId}"] = "Size {$name}: {$onChallan} pcs are already on a Cutting → Sewing challan — the input can't go below that.";
+            } else {
+                $keep[$e->id] = $qty;
+            }
+        }
+        if (! $errors && ! $keep && ! $add) {
+            $errors['sizes'] = 'Every size is removed — use Delete to delete the whole input.';
+        }
+        if ($used->sum() > 0 && $data['entry_date'] !== $first->entry_date->toDateString()) {
+            $errors['entry_date'] = 'Pieces of this input are on a Cutting → Sewing challan — its date can\'t change.';
+        }
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        DB::transaction(function () use ($po, $group, $first, $bySize, $keep, $remove, $add, $data) {
+            OrderPo::query()->whereKey($po->id)->lockForUpdate()->first();
+            $po->load('order');
+            // Balance of each size (and the PO) without this save, against its new figures.
+            $ignore = $group->pluck('id')->all();
+            $newBySize = $add;
+            foreach ($keep as $id => $qty) {
+                $newBySize[(int) $group->firstWhere('id', $id)->size_id] = $qty;
+            }
+            $errors = [];
+            foreach ($newBySize as $sizeId => $qty) {
+                foreach ($this->flow->validate($po, 'sewing', ['input_qty' => $qty, 'pass_qty' => 0, 'rework_qty' => 0, 'reject_qty' => 0], $ignore, null, $sizeId ?: null) as $message) {
+                    $errors["sizes.{$sizeId}"] = $message;
+                    break;
+                }
+            }
+            $errors += $this->flow->validate($po, 'sewing', ['input_qty' => array_sum($newBySize), 'pass_qty' => 0, 'rework_qty' => 0, 'reject_qty' => 0], $ignore);
+            if ($errors) {
+                throw ValidationException::withMessages($errors);
+            }
+
+            $common = ['entry_date' => $data['entry_date'], 'remarks' => $data['remarks'] ?? null];
+            $changed = [];
+            foreach ($keep as $id => $qty) {
+                $e = $group->firstWhere('id', $id);
+                $e->update(['input_qty' => $qty] + $common);
+                $changed[] = $e;
+            }
+            foreach ($remove as $e) {
+                $e->delete();
+                $changed[] = $e;
+            }
+            foreach ($add as $sizeId => $qty) {
+                // Same save: same creator and saved-at time, so it stays one row (and one challan row).
+                $n = new Entry(['stage' => 'sewing', 'kind' => 'production', 'order_po_id' => $po->id, 'size_id' => $sizeId, 'line_id' => $first->line_id,
+                    'input_qty' => $qty, 'pass_qty' => 0, 'rework_qty' => 0, 'reject_qty' => 0, 'created_by' => $first->created_by] + $common);
+                $n->created_at = $first->created_at;
+                $n->save();
+                $changed[] = $n;
+            }
+            // With the new figures: does what the line already sewed still fit? (rolled back if not)
+            foreach ($changed as $e) {
+                if ($error = $this->flow->editBlocked($e)) {
+                    throw ValidationException::withMessages(['sizes' => $error]);
+                }
+            }
+        });
+
+        return redirect()->route('msfl.production.sewing.inputs', ['from' => $data['entry_date'], 'to' => $data['entry_date']])
+            ->with('success', 'Line input updated: ' . (array_sum($keep) + array_sum($add)) . ' pcs to ' . ($first->line->name ?? '') . '.');
+    }
+
+    /** Deletes every size of one Line Input save — not when any of it is on a Cutting → Sewing challan. */
+    public function destroyInput(Entry $entry): RedirectResponse
+    {
+        $this->authorize('msfl_prod_entry.delete');
+        $group = $this->saveGroup($entry);
+        $used = (int) app(\ME\MerchandisingSfl\Services\TransferChallans::class)->usedQty('cutting_sewing', $group->pluck('id'))->sum();
+        if ($used > 0) {
+            return back()->with('error', "{$used} pcs of this input are on a Cutting → Sewing challan — delete the challan first.");
+        }
+        if ($group->contains(fn ($e) => $e->pass_qty || $e->rework_qty || $e->reject_qty)) {
+            return back()->with('error', 'This input also has output figures — delete it from Entries.');
+        }
+
+        try {
+            DB::transaction(function () use ($group) {
+                OrderPo::query()->whereKey($group->first()->order_po_id)->lockForUpdate()->first();
+                $group->each->delete();
+                foreach ($group as $e) {
+                    if ($error = $this->flow->editBlocked($e)) {
+                        throw ValidationException::withMessages(['entry' => $error]);
+                    }
+                }
+            });
+        } catch (ValidationException $ex) {
+            return back()->with('error', collect($ex->errors())->flatten()->first());
+        }
+
+        return back()->with('success', 'Line input deleted: ' . (int) $group->sum('input_qty') . ' pcs (' . ($group->first()->line->name ?? '') . ').');
+    }
+
+    /** Line Input entries: sewing input from the board (no hour). */
+    private function inputQuery()
+    {
+        return Entry::query()->where('stage', 'sewing')->where('kind', 'production')->whereNull('hour_slot')->where('input_qty', '>', 0);
+    }
+
+    /** Entries saved together (one Line Input): same style, line, creator and saved-at time — like the challan rows. */
+    private function saveKey(Entry $e): string
+    {
+        return $e->order_po_id . '|' . $e->created_by . '|' . $e->created_at?->format('Y-m-d H:i:s') . '|' . $e->line_id;
+    }
+
+    /** The whole save an entry belongs to (404 unless it is a Line Input entry). */
+    private function saveGroup(Entry $entry)
+    {
+        abort_unless($entry->stage === 'sewing' && $entry->kind === 'production' && $entry->hour_slot === null && $entry->input_qty > 0, 404);
+
+        return $this->inputQuery()->with(['orderPo', 'size', 'line'])
+            ->where('order_po_id', $entry->order_po_id)->where('line_id', $entry->line_id)
+            ->where('created_by', $entry->created_by)->where('created_at', $entry->created_at)
+            ->orderBy('id')->get();
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private function headerRules(): array

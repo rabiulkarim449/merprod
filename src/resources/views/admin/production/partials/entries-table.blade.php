@@ -47,8 +47,9 @@
                     <td class="text-right">
                         @include('merchandising-sfl::admin.production.transfer-challans.partials.icons', ['icons' => $challanIcons[$entry->id] ?? []])
                         @can(\ME\MerchandisingSfl\Support\ProductionEditAccess::ABILITY)
-                            {{-- Production entries: the stage's edit page; QC / Rework entries: their own. --}}
-                            <a href="{{ $entry->kind === 'production' ? route('msfl.production.entries.edit', ['stage' => $entry->stage, 'entry' => $entry]) : route('msfl.production.' . $entry->kind . '.edit', $entry) }}" class="btn-custom ui-act ui-act-edit" title="Edit"><i class="fa-solid fa-pen-to-square"></i></a>
+                            {{-- Production entries: the stage's edit page (a sewing Line Input: its whole save on Input Entries); QC / Rework entries: their own. --}}
+                            @php $lineInput = $entry->stage === 'sewing' && $entry->kind === 'production' && $entry->hour_slot === null && $entry->input_qty > 0; @endphp
+                            <a href="{{ $lineInput ? route('msfl.production.sewing.inputs.edit', $entry) : ($entry->kind === 'production' ? route('msfl.production.entries.edit', ['stage' => $entry->stage, 'entry' => $entry]) : route('msfl.production.' . $entry->kind . '.edit', $entry)) }}" class="btn-custom ui-act ui-act-edit" title="Edit"><i class="fa-solid fa-pen-to-square"></i></a>
                         @endcan
                         @can('msfl_prod_entry.delete')
                             <button type="button" class="btn-custom ui-act ui-act-delete" data-toggle="modal" data-target="#deleteEntryModal"

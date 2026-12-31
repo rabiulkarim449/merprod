@@ -132,7 +132,7 @@ class TransferChallans
     }
 
     /** Pieces of each entry already on challans of a transfer: entry id => pcs. */
-    private function usedQty(string $key, $entryIds): Collection
+    public function usedQty(string $key, $entryIds): Collection
     {
         return TransferChallanItem::query()->where('transfer', $key)->whereIn('entry_id', $entryIds)
             ->groupBy('entry_id')->selectRaw('entry_id, SUM(qty) AS q')->pluck('q', 'entry_id')->map(fn ($q) => (int) $q);
@@ -292,20 +292,38 @@ class TransferChallans
                     continue;
                 }
                 $on = $taken->get($key . '|' . $e->id, collect());
-                $left = (int) $e->{$t['col']} - (int) $on->sum('qty');
-                $papers = $on->pluck('challan')->filter()->unique('id');
-                $date = $e->entry_date->toDateString();
-                $icons[$e->id][] = match (true) {
-                    $left > 0 => $this->icon($key, 'open', route('msfl.production.transfer-challans.create', array_filter([
-                        'transfer' => $key, 'order_po_id' => $e->order_po_id, 'from' => $date, 'to' => $date, 'line_id' => $e->line_id,
-                    ])), $papers->isEmpty() ? 'no challan yet — click to make' : number_format($left) . ' pcs challan pending — click to make'),
-                    $papers->count() === 1 => $this->icon($key, 'done', route('msfl.production.transfer-challans.show', $papers->first()->id), 'challan ' . $papers->first()->challan_no . ' — click to view'),
-                    default => $this->icon($key, 'done', route('msfl.production.transfer-challans.index', ['transfer' => $key, 'order_po_id' => $e->order_po_id]), 'challans ' . $papers->pluck('challan_no')->implode(', ') . ' — click to see them'),
-                };
+                $icons[$e->id][] = $this->stateIcon($key, $e, (int) $e->{$t['col']} - (int) $on->sum('qty'), $on->pluck('challan')->filter()->unique('id'));
             }
         }
 
         return $icons;
+    }
+
+    /** The Cutting → Sewing challan icon of one Line Input save (its entries together), or [] when the route has no such challan. */
+    public function saveIcons(Collection $entries): array
+    {
+        $key = 'cutting_sewing';
+        $first = $entries->first();
+        if (! $first || ! $first->orderPo || $this->routeProblem($first->orderPo, $key)) {
+            return [];
+        }
+        $on = TransferChallanItem::query()->where('transfer', $key)->whereIn('entry_id', $entries->pluck('id'))->with('challan:id,challan_no')->get();
+
+        return [$this->stateIcon($key, $first, (int) $entries->sum('input_qty') - (int) $on->sum('qty'), $on->pluck('challan')->filter()->unique('id'))];
+    }
+
+    /** open (pieces left: New Challan of that day / line) · done (all on challans: the challan, or the PO's challans when more). */
+    private function stateIcon(string $key, Entry $e, int $left, Collection $papers): array
+    {
+        $date = $e->entry_date->toDateString();
+
+        return match (true) {
+            $left > 0 => $this->icon($key, 'open', route('msfl.production.transfer-challans.create', array_filter([
+                'transfer' => $key, 'order_po_id' => $e->order_po_id, 'from' => $date, 'to' => $date, 'line_id' => $e->line_id,
+            ])), $papers->isEmpty() ? 'no challan yet — click to make' : number_format($left) . ' pcs challan pending — click to make'),
+            $papers->count() === 1 => $this->icon($key, 'done', route('msfl.production.transfer-challans.show', $papers->first()->id), 'challan ' . $papers->first()->challan_no . ' — click to view'),
+            default => $this->icon($key, 'done', route('msfl.production.transfer-challans.index', ['transfer' => $key, 'order_po_id' => $e->order_po_id]), 'challans ' . $papers->pluck('challan_no')->implode(', ') . ' — click to see them'),
+        };
     }
 
     /** state: none (nothing sent: grey, no link) · open (some not on a challan: New Challan) · done (all on challans). */

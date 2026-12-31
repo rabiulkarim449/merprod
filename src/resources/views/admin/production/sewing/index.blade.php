@@ -18,6 +18,7 @@
                     <button type="button" class="btn btn-sm ui-act ui-act-hourly-output" data-sew-modal="hourly" title="Hourly Output"><i class="fa-solid fa-clock"></i> Hourly Output</button>
                 @endcan
                 <a href="{{ route('msfl.production.sewing.entries', ['from' => $date->toDateString(), 'to' => $date->toDateString()]) }}" class="btn btn-sm ui-act ui-act-nav" title="Entries"><i class="fa-solid fa-list"></i> Entries</a>
+                <a href="{{ route('msfl.production.sewing.inputs', ['from' => $date->toDateString(), 'to' => $date->toDateString()]) }}" class="btn btn-sm ui-act ui-act-nav" title="Input Entries — edit / delete a line input"><i class="fa-solid fa-list-check"></i> Input Entries</a>
                 @can('msfl_transfer_challan.add')
                     <a href="{{ route('msfl.production.transfer-challans.create', ['transfer' => 'cutting_sewing', 'date' => $date->toDateString(), 'line_id' => request('line_id')]) }}" class="btn btn-sm ui-act ui-act-nav" title="Transfer Challan"><i class="fa-solid fa-truck-ramp-box"></i> Challan</a>
                 @endcan
