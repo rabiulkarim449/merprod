@@ -22,7 +22,8 @@ use ME\MerchandisingSfl\Models\Size;
  *   Washing sent / received · Finishing received / output · Packing = packed (output)
  *   Transfer to Store = Inventory Finish Store receives of the PO · Shipment = Inventory shipments of the PO
  *   (no shipment yet → the Commercial Invoice qty). The store keeps no sizes: a row gets the size split
- *   only when it is provable (the store took every packed piece; the shipment's invoice cartons add up).
+ *   only when it is provable (the store took every packed piece; invoice cartons or the Buyer QC passed
+ *   packed pieces add up to the shipped pcs).
  */
 class RouteCard
 {
@@ -100,6 +101,19 @@ class RouteCard
                 }
             } elseif ($key === 'shipment') {
                 [$total, $cells] = $this->shipment($po);
+                if ($total && ! $cells) {
+                    // Sizes any other way that adds up: all invoice cartons of the PO, or the Buyer QC
+                    // passed pieces that were packed (what may ship), when the shipped pcs are just that.
+                    $invoiced = array_filter(app(PackingFigures::class)->invoicedBySize($po->id));
+                    $shippable = array_filter($sizes->mapWithKeys(fn (Size $s) => [$s->id => min(
+                        (int) ($bySize[$s->id]['packing']['pass'] ?? 0), (int) ($bySize[$s->id]['final_qc']['pass'] ?? 0))])->all());
+                    foreach ([$invoiced, $shippable] as $split) {
+                        if (array_sum($split) === $total) {
+                            $cells = $split;
+                            break;
+                        }
+                    }
+                }
                 if ($total && ! $cells) {
                     foreach (['store', 'pack_qty'] as $from) {
                         if ($total === ($rows[$from]['total'] ?? null) && $rows[$from]['cells']) {
