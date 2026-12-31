@@ -20,7 +20,7 @@ use ME\MerchandisingSfl\Support\Lookups;
 
 /**
  * Commercial → Commercial Invoice: what was shipped against an active Export LC, entered as
- * a carton packing list (carton ranges × pcs per size, capped by packed − already invoiced
+ * a carton packing list (carton ranges × pcs per size, capped by packed & Buyer QC pass − already invoiced
  * per size); qty / cartons / weights / CBM and the PO lines (× FOB) follow from it.
  * Prints the Commercial Invoice and the Carton Packing List.
  */
@@ -176,12 +176,12 @@ class InvoiceController extends Controller
     {
         $figures = app(PackingFigures::class);
         $pos = $lc ? $lc->pos()->with(['style', 'color', 'sizes.size'])->get()->sortBy(fn ($p) => $p->po_no . '|' . ($p->style->style_no ?? ''))->values() : collect();
-        // Per PO and size: packed, already invoiced (other invoices), still free to ship.
+        // Per PO and size: shippable (packed & Buyer QC pass), already invoiced (other invoices), still free to ship.
         $avail = $pos->mapWithKeys(function ($po) use ($figures, $invoice) {
             $f = $figures->forPo($po, $invoice->exists ? $invoice->id : null);
 
-            return [$po->id => ['po' => $po, 'sizes' => $f['sizes'], 'packed' => $f['packed'], 'invoiced' => $f['invoiced'],
-                'free' => $f['sizes']->mapWithKeys(fn ($s) => [$s->id => max(0, ($f['packed'][$s->id] ?? 0) - ($f['invoiced'][$s->id] ?? 0))])->all()]];
+            return [$po->id => ['po' => $po, 'sizes' => $f['sizes'], 'packed' => $f['ship'], 'invoiced' => $f['invoiced'],
+                'free' => $f['sizes']->mapWithKeys(fn ($s) => [$s->id => max(0, ($f['ship'][$s->id] ?? 0) - ($f['invoiced'][$s->id] ?? 0))])->all()]];
         });
         $sizes = \ME\MerchandisingSfl\Models\Size::displaySort($pos->flatMap(fn ($p) => $p->sizes->pluck('size'))->filter()->unique('id'));
 

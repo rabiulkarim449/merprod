@@ -36,7 +36,7 @@
     @include('merchandising-sfl::admin.partials.input', ['name' => 'special_declaration', 'label' => 'Bank Details / Special Declaration (extra text)', 'type' => 'textarea', 'col' => 12, 'value' => $invoice->special_declaration, 'attrs' => 'placeholder="The LC\'s lien / advising bank prints by itself — add any declaration here"'])
 </div>
 
-<h6 class="mt-2">Can ship <small class="text-muted">— per size: packed in production − already on other invoices</small></h6>
+<h6 class="mt-2">Can ship <small class="text-muted">— per size: packed &amp; passed Buyer QC − already on other invoices</small></h6>
 <div class="table-responsive">
     <table class="table table-bordered table-sm mb-3">
         <thead><tr><th>PO · Style · Color</th>@foreach($sizes as $s)<th class="text-center">{{ $s->name }}</th>@endforeach<th class="text-right">Total</th><th class="text-right">FOB</th><th style="min-width:180px">Line Remarks</th></tr></thead>

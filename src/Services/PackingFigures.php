@@ -12,7 +12,9 @@ use ME\MerchandisingSfl\Models\Size;
  * Size-wise figures of a PO line for the packing lists:
  *   order    = PO size breakdown
  *   cut      = cutting of that size
- *   packed   = production packing pass of that size (ProductionFlow) — what commercial can ship
+ *   packed   = production packing pass of that size (ProductionFlow) — what can go to the Finish Store
+ *   ship     = what can go to the buyer: packed that also passed Buyer QC = min(packing pass, Buyer QC pass)
+ *              (we cut / pack more than the order; the rest stays in the Finish Store as stock)
  *   invoiced = pcs of that size on commercial invoice cartons (carton pcs × cartons)
  * and QC's reason text for a short / excess (Buyer QC rejects by defect).
  */
@@ -23,7 +25,7 @@ class PackingFigures
     }
 
     /**
-     * @return array{sizes: Collection<int, Size>, order: array<int,int>, cut: array<int,int>, packed: array<int,int>, invoiced: array<int,int>}
+     * @return array{sizes: Collection<int, Size>, order: array<int,int>, cut: array<int,int>, packed: array<int,int>, ship: array<int,int>, invoiced: array<int,int>}
      */
     public function forPo(OrderPo $po, ?int $ignoreInvoiceId = null): array
     {
@@ -34,9 +36,9 @@ class PackingFigures
             ->whereNull('c.deleted_at')->where('c.order_po_id', $po->id)
             ->groupBy('s.size_id')->selectRaw('s.size_id, SUM(s.qty) q')->pluck('q', 'size_id');
 
-        $packed = [];
+        $packed = $ship = [];
         foreach ($sizes as $size) {
-            $packed[$size->id] = (int) ($this->flow->summary($po, null, $size->id)['packing']['pass'] ?? 0);
+            [$packed[$size->id], $ship[$size->id]] = $this->packedShip($this->flow->summary($po, null, $size->id));
         }
 
         return [
@@ -44,6 +46,7 @@ class PackingFigures
             'order' => $po->sizes->pluck('qty', 'size_id')->map(fn ($q) => (int) $q)->all(),
             'cut' => $cut->map(fn ($q) => (int) $q)->all(),
             'packed' => $packed,
+            'ship' => $ship,
             'invoiced' => $this->invoicedBySize($po->id, $ignoreInvoiceId),
         ];
     }
@@ -63,13 +66,26 @@ class PackingFigures
         $invoiced = DB::table('msfl_com_invoice_lines as l')->join('msfl_com_invoices as i', 'i.id', '=', 'l.invoice_id')->whereNull('i.deleted_at')
             ->whereIn('l.order_po_id', $ids)->groupBy('l.order_po_id')->selectRaw('l.order_po_id po, SUM(l.qty) q')->pluck('q', 'po');
 
-        return $pos->map(fn (OrderPo $po) => [
+        return $pos->map(fn (OrderPo $po) => array_combine(['packed', 'ship'], $this->packedShip($this->flow->summary($po))) + [
             'po' => $po,
-            'packed' => (int) $this->flow->summary($po)['packing']['pass'],
             'fg' => (int) ($fg[$po->id] ?? 0),
             'shipped' => (int) ($shipped[$po->id] ?? 0),
             'invoiced' => (int) ($invoiced[$po->id] ?? 0),
         ])->values()->all();
+    }
+
+    /** Pcs of a PO (or one size) that can go to the buyer: packed that also passed Buyer QC. */
+    public function shippable(OrderPo $po, ?int $sizeId = null): int
+    {
+        return $this->packedShip($this->flow->summary($po, null, $sizeId))[1];
+    }
+
+    /** [packed, ship] from a ProductionFlow summary: ship = min(packing pass, Buyer QC pass). */
+    private function packedShip(array $summary): array
+    {
+        $packed = (int) ($summary['packing']['pass'] ?? 0);
+
+        return [$packed, min($packed, (int) ($summary['final_qc']['pass'] ?? 0))];
     }
 
     /** size_id => pcs of a PO on invoice cartons (invoices not deleted, optionally leaving one out). */
@@ -115,7 +131,7 @@ class PackingFigures
             $row = fn (array $bySize) => collect($sizes)->mapWithKeys(fn ($s) => [$s->id => (int) ($bySize[$s->id] ?? 0)])->all();
             $order = $row($f['order']);
             $cut = $row($f['cut']);
-            $ship = $row($f['packed']);
+            $ship = $row($f['ship']);
 
             return [
                 'po_id' => $po->id, 'style_no' => $po->style->style_no ?? '', 'style_name' => $po->style->name ?? '', 'color' => $po->color->name ?? '',

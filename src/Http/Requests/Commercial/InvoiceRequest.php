@@ -123,7 +123,7 @@ class InvoiceRequest extends FormRequest
                 }
             }
 
-            // Per PO and size: pcs on this invoice ≤ packed − already on other invoices.
+            // Per PO and size: pcs on this invoice ≤ ship (packed & Buyer QC pass) − already on other invoices.
             $want = [];
             foreach ($rows as $i => $r) {
                 if (! in_array((int) $r['order_po_id'], $lcPoIds, true)) {
@@ -144,9 +144,9 @@ class InvoiceRequest extends FormRequest
                         $validator->errors()->add('cartons', "PO {$po->po_no} · " . ($po->style->style_no ?? '') . ': a size that is not in the PO has pcs.');
                         continue;
                     }
-                    $free = max(0, ($f['packed'][$sizeId] ?? 0) - ($f['invoiced'][$sizeId] ?? 0));
+                    $free = max(0, ($f['ship'][$sizeId] ?? 0) - ($f['invoiced'][$sizeId] ?? 0));
                     if ($qty > $free) {
-                        $validator->errors()->add('cartons', "PO {$po->po_no} · " . ($po->style->style_no ?? '') . " size {$names[$sizeId]}: {$qty} pcs in cartons, but only {$free} can be shipped (packed " . ($f['packed'][$sizeId] ?? 0) . ', already invoiced ' . ($f['invoiced'][$sizeId] ?? 0) . ').');
+                        $validator->errors()->add('cartons', "PO {$po->po_no} · " . ($po->style->style_no ?? '') . " size {$names[$sizeId]}: {$qty} pcs in cartons, but only {$free} can be shipped (packed & Buyer QC pass " . ($f['ship'][$sizeId] ?? 0) . ', already invoiced ' . ($f['invoiced'][$sizeId] ?? 0) . ').');
                     }
                 }
             }

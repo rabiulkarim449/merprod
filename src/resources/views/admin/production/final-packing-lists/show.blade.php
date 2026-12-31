@@ -60,12 +60,13 @@
             <div class="card-body py-2">
                 <div class="table-responsive">
                     <table class="table table-bordered table-sm align-middle mb-1">
-                        <thead><tr><th>Style · Color</th><th class="text-right">Packed</th><th class="text-right">In Finish Store</th><th class="text-right">Shipped</th><th class="text-right">Invoiced</th><th>Next</th></tr></thead>
+                        <thead><tr><th>Style · Color</th><th class="text-right">Packed</th><th class="text-right" title="Packed and passed Buyer QC — what can go to the buyer">Buyer QC Pass</th><th class="text-right">In Finish Store</th><th class="text-right">Shipped</th><th class="text-right">Invoiced</th><th>Next</th></tr></thead>
                         <tbody>
                             @foreach($after as $a)
                                 <tr>
                                     <td>{{ $a['po']->style->style_no ?? '' }} · {{ $a['po']->color->name ?? '' }}</td>
                                     <td class="text-right">{{ number_format($a['packed']) }}</td>
+                                    <td class="text-right">{{ number_format($a['ship']) }}</td>
                                     <td class="text-right {{ $a['fg'] < $a['packed'] ? 'text-warning' : '' }}">{{ number_format($a['fg']) }}</td>
                                     <td class="text-right">{{ number_format($a['shipped']) }}</td>
                                     <td class="text-right">{{ number_format($a['invoiced']) }}</td>
@@ -73,7 +74,7 @@
                                         @if($fgRoute && $a['fg'] < $a['packed'])
                                             @can('inv_fg_receive.add')<a href="{{ route('inventory.fg-receives.create', ['msfl_order_po_id' => $a['po']->id]) }}" class="btn btn-sm btn-icon ui-act ui-act-create" title="Add"><i class="fa-solid fa-plus"></i></a>@endcan
                                         @endif
-                                        @if($a['invoiced'] < $a['packed'])
+                                        @if($a['invoiced'] < $a['ship'])
                                             @can('msfl_com_invoice.add')<a href="{{ route('msfl.commercial.invoices.create') }}" class="btn btn-sm btn-icon ui-act ui-act-create" title="Commercial Invoice"><i class="fa-solid fa-plus"></i></a>@endcan
                                         @endif
                                     </td>
@@ -82,7 +83,7 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="small text-muted mb-0">Finish Store receive is in Inventory (capped by packed qty). Shipment: Inventory → Shipment — pick the Commercial Invoice there and it fills itself; then the Gate Pass prints the <strong>Delivery Challan</strong>.
+                <p class="small text-muted mb-0">Finish Store receive is in Inventory (capped by packed qty — extra packed pcs stay there as stock). Shipment / Commercial Invoice: only what passed Buyer QC. Shipment: Inventory → Shipment — pick the Commercial Invoice there and it fills itself; then the Gate Pass prints the <strong>Delivery Challan</strong>.
                     @if($shipRoute) <a href="{{ route('inventory.shipments.index') }}">Open Shipments</a>@endif</p>
             </div>
         </div>
