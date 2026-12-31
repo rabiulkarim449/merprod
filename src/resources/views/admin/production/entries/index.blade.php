@@ -17,6 +17,7 @@
         <div class="card-header d-flex justify-content-between align-items-center">
             <h4 class="mb-0">{{ $label }}</h4>
             @can('msfl_prod_entry.add')
+                <div class="d-flex flex-wrap gap-1">
                 @if($stage === 'sewing')
                     {{-- Sewing is entered line by line on the Sewing board. --}}
                     <a href="{{ route('msfl.production.sewing.input') }}" class="btn btn-sm ui-act ui-act-line-input" title="Line Input"><i class="fa-solid fa-arrow-right-to-bracket"></i> Line Input</a>
@@ -31,6 +32,7 @@
                 @else
                     <a href="{{ route('msfl.production.entries.create', ['stage' => $stage]) }}" class="btn btn-sm ui-act ui-act-create" title="Add"><i class="fa-solid fa-plus"></i> New {{ $label }} Entry</a>
                 @endif
+                </div>
             @endcan
         </div>
         <div class="card-body">
