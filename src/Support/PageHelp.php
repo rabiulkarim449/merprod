@@ -667,7 +667,7 @@ class PageHelp
                     '<strong>Print</strong> করে buyer-কে দিন। Approve পেলে তারিখ, কে approve করল আর approve করা কপি দিয়ে <strong>Buyer Approved</strong>।',
                     'ভুল হলে <strong>Re-open</strong> — সংখ্যা আবার production থেকে আসে।',
                     '<strong>Invoice No</strong>: Commercial Invoice হলে নিজে বসে; তার আগে Edit-এ হাতে লিখে রাখা যায়।',
-                    'নিচের <strong>After packing</strong> বক্সে style ধরে দেখায়: pack হয়েছে → Finish Store-এ এসেছে → shipment হয়েছে → invoice হয়েছে। <strong>Receive in Finish Store</strong> বাটনে Inventory-র Finish Store receive খোলে PO বাছা অবস্থায়।',
+                    'নিচের <strong>After packing</strong> বক্সে style ধরে দেখায়: pack হয়েছে → Finish Store-এ এসেছে → shipment হয়েছে → invoice হয়েছে। <strong>Next: Finish Store</strong> বাটনে সব style · color একসাথে Finish Store-এ নেওয়া যায় — বাকি qty নিজে বসে, কমিয়ে কিছু এখন আর বাকিটা পরে নেওয়া যায় (ফাঁকা = এখন না)। <strong>Commercial Invoice</strong> বাটনে invoice খোলে।',
                 ],
                 'example' => 'PO KK-SFL-52-26: 267504 Mustard order 35, cut 35, ship 34 (−1, Marketing Sample); 267505 Khaki 20 / 20 / 19।',
                 'before' => 'Packing → Buyer QC',

@@ -60,7 +60,7 @@
             <div class="card-body py-2">
                 <div class="table-responsive">
                     <table class="table table-bordered table-sm align-middle mb-1">
-                        <thead><tr><th>Style · Color</th><th class="text-right">Packed</th><th class="text-right" title="Packed and passed Buyer QC — what can go to the buyer">Buyer QC Pass</th><th class="text-right">In Finish Store</th><th class="text-right">Shipped</th><th class="text-right">Invoiced</th><th>Next</th></tr></thead>
+                        <thead><tr><th>Style · Color</th><th class="text-right">Packed</th><th class="text-right" title="Packed and passed Buyer QC — what can go to the buyer">Buyer QC Pass</th><th class="text-right">In Finish Store</th><th class="text-right">Shipped</th><th class="text-right">Invoiced</th></tr></thead>
                         <tbody>
                             @foreach($after as $a)
                                 <tr>
@@ -70,19 +70,28 @@
                                     <td class="text-right {{ $a['fg'] < $a['packed'] ? 'text-warning' : '' }}">{{ number_format($a['fg']) }}</td>
                                     <td class="text-right">{{ number_format($a['shipped']) }}</td>
                                     <td class="text-right">{{ number_format($a['invoiced']) }}</td>
-                                    <td>
-                                        @if($fgRoute && $a['fg'] < $a['packed'])
-                                            @can('inv_fg_receive.add')<a href="{{ route('inventory.fg-receives.create', ['msfl_order_po_id' => $a['po']->id]) }}" class="btn btn-sm btn-icon ui-act ui-act-create" title="Add"><i class="fa-solid fa-plus"></i></a>@endcan
-                                        @endif
-                                        @if($a['invoiced'] < $a['ship'])
-                                            @can('msfl_com_invoice.add')<a href="{{ route('msfl.commercial.invoices.create') }}" class="btn btn-sm btn-icon ui-act ui-act-create" title="Commercial Invoice"><i class="fa-solid fa-plus"></i></a>@endcan
-                                        @endif
-                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
                 </div>
+                {{-- Next: every style · color at once (Finish Store: qty pre-filled with what is left — take part now, the rest later). --}}
+                @php
+                    $fgLeft = collect($after)->filter(fn ($a) => $a['fg'] < $a['packed']);
+                    $invLeft = collect($after)->contains(fn ($a) => $a['invoiced'] < $a['ship']);
+                @endphp
+                @if(($fgRoute && $fgLeft->isNotEmpty()) || $invLeft)
+                    <div class="d-flex flex-wrap gap-1 my-2">
+                        @if($fgRoute && $fgLeft->isNotEmpty() && \Illuminate\Support\Facades\Route::has('inventory.fg-receives.bulk'))
+                            @can('inv_fg_receive.add')
+                                <a href="{{ route('inventory.fg-receives.bulk', ['pos' => $fgLeft->pluck('po.id')->values()->all(), 'back' => url()->current()]) }}" class="btn btn-sm ui-act ui-act-create" title="Receive into the Finish Store"><i class="fa-solid fa-warehouse"></i> Next: Finish Store ({{ $fgLeft->count() }} style · color, {{ number_format($fgLeft->sum(fn ($a) => $a['packed'] - $a['fg'])) }} pcs left)</a>
+                            @endcan
+                        @endif
+                        @if($invLeft)
+                            @can('msfl_com_invoice.add')<a href="{{ route('msfl.commercial.invoices.create') }}" class="btn btn-sm ui-act ui-act-create" title="Commercial Invoice"><i class="fa-solid fa-file-invoice-dollar"></i> Commercial Invoice</a>@endcan
+                        @endif
+                    </div>
+                @endif
                 <p class="small text-muted mb-0">Finish Store receive is in Inventory (capped by packed qty — extra packed pcs stay there as stock). Shipment / Commercial Invoice: only what passed Buyer QC. Shipment: Inventory → Shipment — pick the Commercial Invoice there and it fills itself; then the Gate Pass prints the <strong>Delivery Challan</strong>.
                     @if($shipRoute) <a href="{{ route('inventory.shipments.index') }}">Open Shipments</a>@endif</p>
             </div>
