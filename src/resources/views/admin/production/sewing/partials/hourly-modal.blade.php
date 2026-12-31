@@ -79,6 +79,9 @@ $('#sewHourlyModal').appendTo('body');
     // Plan: this line's saved plan of the day, else defaults (Bulletin → style SMV → line figures).
     const plans = @json($plans);
     const defaults = @json($defaults);
+    // No plan for the day yet: the last one of this line · style, else of this style on another line (see SewingController::lastPlans).
+    const lastLine = @json($lastLinePlans ?? []);
+    const lastStyle = @json($lastStylePlans ?? []);
     const keepOld = @json($mine);
     const po = document.getElementById('sewHourlyPo');
     const line = document.getElementById('sewHourlyLine');
@@ -115,8 +118,24 @@ $('#sewHourlyModal').appendTo('body');
     function fill(first) {
         if (first && keepOld) { calc(); return; }
         const key = line.value + '|' + po.value;
-        const plan = plans[key] || ((defaults[po.value] || {})[line.value]);
-        note.textContent = plans[key] ? 'Line plan saved for this day — changing it updates the plan.' : (plan ? 'Line plan from the Bulletin / line — check and change if needed.' : '');
+        const base = (defaults[po.value] || {})[line.value];
+        let plan, from;
+        // Target / hours / SMV of 0 in an old plan mean "not given": the Bulletin / line figure stays.
+        const given = (last, k) => parseFloat(last[k] || 0) > 0 ? last[k] : (base || {})[k];
+        if (plans[key]) { plan = plans[key]; from = 'Line plan saved for this day — changing it updates the plan.'; }
+        else if (lastLine[key]) {
+            const l = lastLine[key];
+            plan = Object.assign({}, l, { target: given(l, 'target'), working_hours: given(l, 'working_hours'), smv: given(l, 'smv') });
+            from = 'From the last plan of this line · style (' + l.date + ') — check and change if needed.';
+        }
+        else if (lastStyle[po.value]) {
+            // Style figures from its last plan on another line; people from this line's set-up.
+            const s = lastStyle[po.value];
+            plan = Object.assign({}, base || {}, { target: given(s, 'target'), working_hours: given(s, 'working_hours'), smv: given(s, 'smv') });
+            from = 'Target, hours, SMV from this style\'s last plan (' + s.date + ', another line); people from the line — check and change if needed.';
+        }
+        else { plan = base; from = plan ? 'Line plan from the Bulletin / line — check and change if needed.' : ''; }
+        note.textContent = from;
         if (plan) { ['target', 'working_hours', 'smv', 'operators', 'helpers', 'iron_man'].forEach(k => field(k).value = plan[k] ?? 0); }
         tickLayout();
         calc();

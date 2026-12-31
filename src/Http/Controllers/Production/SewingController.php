@@ -50,6 +50,25 @@ class SewingController extends Controller
         ] + ($request->user()?->can('msfl_prod_entry.add') ? $this->modalData($date, $request) : []));
     }
 
+    /**
+     * The last plan before this date of each line · style (lastLinePlans, line|po => figures + date) and
+     * of each style on any line (lastStylePlans, po => figures + date): Hourly Output starts with what was
+     * given last time when the day has no plan yet. Read only — the line set-up is not changed.
+     */
+    private function lastPlans(Carbon $date, $pos): array
+    {
+        $cols = ['target', 'working_hours', 'smv', 'operators', 'helpers', 'iron_man'];
+        $plans = SewingPlan::query()->whereIn('order_po_id', $pos->pluck('id'))->whereDate('plan_date', '<', $date->toDateString())
+            ->orderByDesc('plan_date')->orderByDesc('id')->get();
+        $figures = fn ($p) => $p->only($cols) + ['date' => $p->plan_date->format('d-M')];
+
+        return [
+            'lastLinePlans' => $plans->unique(fn ($p) => $p->line_id . '|' . $p->order_po_id)
+                ->mapWithKeys(fn ($p) => [$p->line_id . '|' . $p->order_po_id => $figures($p)]),
+            'lastStylePlans' => $plans->unique('order_po_id')->mapWithKeys(fn ($p) => [$p->order_po_id => $figures($p)]),
+        ];
+    }
+
     /** Data of the two modals: POs with their size balances, the day's plans and plan defaults. */
     private function modalData(Carbon $date, Request $request): array
     {
@@ -70,6 +89,7 @@ class SewingController extends Controller
             'plans' => SewingPlan::query()->whereDate('plan_date', $date)->get()
                 ->mapWithKeys(fn ($p) => [$p->line_id . '|' . $p->order_po_id => $p->only(['target', 'working_hours', 'smv', 'operators', 'helpers', 'iron_man']) + ['layout_hours' => $p->layoutHours()]]),
             'defaults' => $pos->mapWithKeys(fn (OrderPo $po) => [$po->id => $lines->mapWithKeys(fn ($l) => [$l->id => $this->board->defaults($po, $l)])]),
+        ] + $this->lastPlans($date, $pos) + [
             'selectedHour' => (int) $request->query('hour', $this->currentSlot()),
         ];
     }
